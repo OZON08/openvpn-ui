@@ -318,7 +318,7 @@
                   <input type="hidden" name="userID" value="{{$row.User.Id}}">
                   <input type="hidden" name="certName" value="{{.}}">
                   <button type="submit" class="btn btn-link text-danger p-0" title="{{t $.Lang "Remove"}}"
-                          onclick="return confirm('Remove {{.}} from {{$row.User.Name}}?')">
+                          onclick="return confirm('{{t $.Lang "Remove"}} {{.}} – {{$row.User.Name}}?')">
                     <i class="fa fa-times"></i>
                   </button>
                 </form>
