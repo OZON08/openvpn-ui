@@ -57,7 +57,7 @@ To use another GID, set `OPENVPN_MI_GID` to the same value on both services. Rec
 
 The web user has UID and GID 61195, because 1000 often belongs to the host user. `start.sh` gives files of UID 1000 in the managed paths and in `db` to the web user, so **a host user with UID 1000 loses access to them**. No host account should use UID or GID 61195, because it can read the PKI. `OPENVPN_MI_GID` must not be 61195 either, and the UI stops at startup if it is.
 
-The certificate scripts need to read `pki/private/ca.key`. It belongs to root with mode `0640`, so the web process cannot change it.
+The certificate scripts need to read `pki/private/ca.key`, which belongs to root with mode `0640`. This protects the key from the host user and from writing to the file. **It does not protect the CA from a compromised web process**, which can read the key and, with group write on `pki/private`, replace the file. A key created through the UI belongs to the web user until the next start.
 
 The UI container mounts only the paths it manages, so it does not see `fw-rules.sh` and `.env`. `server.conf` must exist before the first start, as for the `openvpn` service.
 

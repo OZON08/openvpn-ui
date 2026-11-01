@@ -31,6 +31,10 @@ func DeletePKI(name string) error {
 		logs.Error(err)
 		return err
 	}
+	if name == "remove_ovpn_db" {
+		// The open database is gone, so the process must start again to create it.
+		return RestartContainer(ContainerUI)
+	}
 	return nil
 }
 

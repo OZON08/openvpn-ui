@@ -25,6 +25,7 @@
       <p class="login-box-msg"><small>{{t $.Lang "Sign in to start your session"}}</small></p>
 
       {{if .error}}<div class="alert alert-danger" role="alert">{{.error}}</div>{{end}}
+      {{template "common/alert.html" .}}
 
       <form action="{{urlfor "LoginController.Login"}}" method="post">
         <div class="input-group mb-3">

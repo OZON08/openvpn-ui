@@ -95,6 +95,7 @@
         <h3>{{t $.Lang "Create new profile"}}</h3>
         {{template "common/alert.html" .}}
         <form id="ProfileCreate" role="form" action="{{urlfor "ProfileController.Create"}}" method="post">
+          {{ .xsrfdata }}
           <div class="card-body">
 
             <div class="form-group">

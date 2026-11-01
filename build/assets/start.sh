@@ -41,6 +41,10 @@ find db "${UNLINKED[@]}" -exec chown openvpn-ui:openvpn-ui {} +
 # is skipped as well, because it restricts access to the management socket.
 mkdir -p "$OPENVPN_DIR/config" "$OPENVPN_DIR/clients" "$OPENVPN_DIR/staticclients"
 # The web user cannot create files in this directory, and renders a missing server.conf into an empty one.
+if [ -d "$OPENVPN_DIR/server.conf" ]; then
+  echo "ERROR: $OPENVPN_DIR/server.conf is a directory. Docker creates one when the file is missing on the host. Stop the containers, remove that directory, run 'touch server.conf' and start again." >&2
+  exit 1
+fi
 [ -e "$OPENVPN_DIR/server.conf" ] || install -m 640 /dev/null "$OPENVPN_DIR/server.conf"
 PRUNE=(-path "$OPENVPN_DIR/run" -o -path "$OPENVPN_DIR/log")
 MANAGED=()

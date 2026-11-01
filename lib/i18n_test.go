@@ -42,6 +42,8 @@ func TestPreferredLanguage(t *testing.T) {
 		{"de", "en-US,en;q=0.9", "de"},
 		{"en", "de-DE,de;q=0.9", "en"},
 		{"", "de-DE,de;q=0.9,en;q=0.8", "de"},
+		{"", "en;q=0.1, de;q=0.9", "de"},
+		{"", "de;q=0, en;q=0", "en"},
 		{"", "en-GB,de;q=0.5", "en"},
 		{"", "fr-FR,de;q=0.5", "de"},
 		{"", "fr-FR", "en"},

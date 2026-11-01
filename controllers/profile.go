@@ -314,15 +314,13 @@ func (c *ProfileController) AssignCert() {
 	userID, err := c.GetInt64("userID")
 	if err != nil {
 		flash.Error("%s", c.T("Invalid user ID"))
-		flash.Store(&c.Controller)
-		c.Redirect(c.URLFor("ProfileController.Get"), 302)
+		c.redirectWithFlash(flash, c.URLFor("ProfileController.Get"))
 		return
 	}
 	certName := c.GetString("certName")
 	if !lib.SafeNameRegex.MatchString(certName) {
 		flash.Error("%s", c.T("Invalid certificate name"))
-		flash.Store(&c.Controller)
-		c.Redirect(c.URLFor("ProfileController.Get"), 302)
+		c.redirectWithFlash(flash, c.URLFor("ProfileController.Get"))
 		return
 	}
 	if err := models.AssignCert(userID, certName); err != nil {
@@ -332,8 +330,7 @@ func (c *ProfileController) AssignCert() {
 		flash.Success(c.T("Certificate \"%s\" assigned successfully"), certName)
 		models.WriteAuditLog(c.Userinfo.Id, c.Userinfo.Login, "cert.assign", certName, "", c.Ctx.Input.IP())
 	}
-	flash.Store(&c.Controller)
-	c.Redirect(c.URLFor("ProfileController.Get"), 302)
+	c.redirectWithFlash(flash, c.URLFor("ProfileController.Get"))
 }
 
 func (c *ProfileController) RemoveCert() {
@@ -345,15 +342,13 @@ func (c *ProfileController) RemoveCert() {
 	userID, err := c.GetInt64("userID")
 	if err != nil {
 		flash.Error("%s", c.T("Invalid user ID"))
-		flash.Store(&c.Controller)
-		c.Redirect(c.URLFor("ProfileController.Get"), 302)
+		c.redirectWithFlash(flash, c.URLFor("ProfileController.Get"))
 		return
 	}
 	certName := c.GetString("certName")
 	if !lib.SafeNameRegex.MatchString(certName) {
 		flash.Error("%s", c.T("Invalid certificate name"))
-		flash.Store(&c.Controller)
-		c.Redirect(c.URLFor("ProfileController.Get"), 302)
+		c.redirectWithFlash(flash, c.URLFor("ProfileController.Get"))
 		return
 	}
 	if err := models.RemoveCert(userID, certName); err != nil {
@@ -363,8 +358,7 @@ func (c *ProfileController) RemoveCert() {
 		flash.Success(c.T("Certificate \"%s\" removed"), certName)
 		models.WriteAuditLog(c.Userinfo.Id, c.Userinfo.Login, "cert.unassign", certName, "", c.Ctx.Input.IP())
 	}
-	flash.Store(&c.Controller)
-	c.Redirect(c.URLFor("ProfileController.Get"), 302)
+	c.redirectWithFlash(flash, c.URLFor("ProfileController.Get"))
 }
 
 func (c *ProfileController) TransferCert() {
@@ -376,22 +370,19 @@ func (c *ProfileController) TransferCert() {
 	fromUserID, err := c.GetInt64("fromUserID")
 	if err != nil {
 		flash.Error("%s", c.T("Invalid source user ID"))
-		flash.Store(&c.Controller)
-		c.Redirect(c.URLFor("ProfileController.Get"), 302)
+		c.redirectWithFlash(flash, c.URLFor("ProfileController.Get"))
 		return
 	}
 	toUserID, err := c.GetInt64("toUserID")
 	if err != nil {
 		flash.Error("%s", c.T("Invalid target user ID"))
-		flash.Store(&c.Controller)
-		c.Redirect(c.URLFor("ProfileController.Get"), 302)
+		c.redirectWithFlash(flash, c.URLFor("ProfileController.Get"))
 		return
 	}
 	certName := c.GetString("certName")
 	if !lib.SafeNameRegex.MatchString(certName) {
 		flash.Error("%s", c.T("Invalid certificate name"))
-		flash.Store(&c.Controller)
-		c.Redirect(c.URLFor("ProfileController.Get"), 302)
+		c.redirectWithFlash(flash, c.URLFor("ProfileController.Get"))
 		return
 	}
 	if err := models.TransferCert(fromUserID, toUserID, certName); err != nil {
@@ -400,8 +391,7 @@ func (c *ProfileController) TransferCert() {
 	} else {
 		flash.Success(c.T("Certificate \"%s\" transferred successfully"), certName)
 	}
-	flash.Store(&c.Controller)
-	c.Redirect(c.URLFor("ProfileController.Get"), 302)
+	c.redirectWithFlash(flash, c.URLFor("ProfileController.Get"))
 }
 
 func (c *ProfileController) SeedCerts() {
@@ -414,8 +404,7 @@ func (c *ProfileController) SeedCerts() {
 	allCerts, err := lib.ReadCerts(pkiIndex)
 	if err != nil {
 		flash.Error(c.T("Could not read PKI: %s"), err.Error())
-		flash.Store(&c.Controller)
-		c.Redirect(c.URLFor("ProfileController.Get"), 302)
+		c.redirectWithFlash(flash, c.URLFor("ProfileController.Get"))
 		return
 	}
 	var certNames []string
@@ -431,8 +420,7 @@ func (c *ProfileController) SeedCerts() {
 	} else {
 		flash.Success(c.T("Seeded %d assignment(s) from login names"), n)
 	}
-	flash.Store(&c.Controller)
-	c.Redirect(c.URLFor("ProfileController.Get"), 302)
+	c.redirectWithFlash(flash, c.URLFor("ProfileController.Get"))
 }
 
 // @router /profile/edit/:key [post]

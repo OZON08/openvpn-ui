@@ -1,7 +1,6 @@
 package controllers
 
 import (
-	"net/http"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -229,10 +228,7 @@ func (c *CertificatesController) Revoke() {
 // @router /certificates/restart [post]
 func (c *CertificatesController) Restart() {
 	c.RequireAdmin()
-	if err := lib.RestartContainer(lib.ContainerServer); err != nil {
-		logs.Error(err)
-	}
-	c.Redirect(c.URLFor("CertificatesController.Get"), http.StatusSeeOther)
+	c.redirectWithFlash(c.restartFlash(lib.ContainerServer), c.URLFor("CertificatesController.Get"))
 }
 
 // @router /certificates/burn/:key/:serial/:tfaname [post]

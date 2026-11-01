@@ -111,6 +111,19 @@ func (c *BaseController) T(text string) string {
 	return lib.Translate(lang, text)
 }
 
+// restartFlash stops the process of a container and reports the outcome.
+func (c *BaseController) restartFlash(name string) *web.FlashData {
+	flash := web.NewFlash()
+	if err := lib.RestartContainer(name); err != nil {
+		logs.Error("Error restarting container:", err)
+		flash.Error("%s", err.Error())
+		return flash
+	}
+	models.WriteAuditLog(c.Userinfo.Id, c.Userinfo.Login, "container.restart", name, "", c.Ctx.Input.IP())
+	flash.Success(c.T(`Container "%s" was stopped. It starts again if it has restart: always.`), name)
+	return flash
+}
+
 // redirectWithFlash shows the message on the next page, so a reload cannot repeat the action.
 func (c *BaseController) redirectWithFlash(flash *web.FlashData, target string) {
 	if err := c.SetSession(flashSessionKey, flash.Data); err != nil {

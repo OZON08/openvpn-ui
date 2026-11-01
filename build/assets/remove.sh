@@ -29,7 +29,7 @@ elif [ "$ACTION" = "remove_static_clients" ]; then
 elif [ "$ACTION" = "remove_ovpn_db" ]; then
   # Remove Openvpn-UI DB
   echo -e 'Removing Openvpn-UI DB.\n'
-  rm -rf $OVPN_DB_DIR/data.db
+  rm -f $OVPN_DB_DIR/data.db $OVPN_DB_DIR/data.db-journal $OVPN_DB_DIR/data.db-wal $OVPN_DB_DIR/data.db-shm
 elif [ "$ACTION" = "remove_all" ]; then
   # Remove all
   echo 'Removing PKI.'

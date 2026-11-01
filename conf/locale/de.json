@@ -117,6 +117,7 @@
 "Connection": "Verbindung",
 "Connection Address": "Verbindungsadresse",
 "Connection Port": "Verbindungsport",
+"Container \"%s\" was stopped. It starts again if it has restart: always.": "Container \"%s\" wurde gestoppt. Er startet wieder, wenn restart: always gesetzt ist.",
 "Copy": "Kopieren",
 "Copy EasyRSA VARs": "EasyRSA-Variablen kopieren",
 "Copy EasyRSA vars from &quot;./openvpn/config/easy-rsa.vars to ./easy-rsa/pki/vars&quot;.": "Kopiert die EasyRSA-Variablen von &quot;./openvpn/config/easy-rsa.vars nach ./easy-rsa/pki/vars&quot;.",
