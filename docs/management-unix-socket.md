@@ -1,6 +1,6 @@
 # Management interface over a Unix socket
 
-Status: 2026-10-31. The change is merged into `main`. The complete stack was tested with commit `9de7044`, built from `Dockerfile.ci`, against `ozon08/openvpn-server:dev` with OpenVPN 2.7.7 and easy-rsa 3.2.5.
+Status: 2026-10-31. The change is merged into `main`. The complete stack was tested with commit `9681e84`, built from `Dockerfile.ci`, against `ozon08/openvpn-server:dev` with OpenVPN 2.7.7 and easy-rsa 3.2.5.
 
 ## Goal
 
@@ -110,7 +110,7 @@ The UI keeps its TCP settings until the `run` directory exists, so it stays on t
 
 A custom GID through `.env` was tested on both services.
 
-Commit `9de7044` was tested with 148 checks and no failures, once with a copied PKI and once with a new PKI from easy-rsa 3.2.5. The stack used the compose file of the commit, without `docker.sock`:
+Commit `9681e84` was tested with 150 checks and no failures, once with a copied PKI and once with a new PKI from easy-rsa 3.2.5. The stack used the compose file of the commit, without `docker.sock`:
 
 - Certificates created, renewed and revoked through the web interface, with real client connections. Revoked certificates are rejected, also after a removal and a new CRL.
 - Anonymous requests and other users are refused on the configuration pages and the signal API. Their `POST` requests change nothing.
@@ -134,6 +134,9 @@ Also covered by that test:
 - Upgrade from files of UID and GID 1000: nothing managed stays with UID 1000, `ca.key` has `0:61195` and mode `0640`, and `nobody` reads `crl.pem` after a revoke.
 - A hand-added `client-disconnect` line stays once after two saves, with one `management` and one TLS line.
 - The log holds no password hash and no debug lines.
+- Drop DB restarts the UI, and the admin from the environment can log in.
+- In a browser: login, wrong password, creating and deleting a user, seeding assignments, restart, logout, language and theme switch, the TLS field by keyboard, and a width of 375 pixels. No page errors. This is not a BITV audit.
+- An image built with `build/build.sh` passed the same stack test at commit `b3837e7`.
 
 ## Restart and TA key
 
@@ -143,7 +146,6 @@ A container with `network_mode: service:openvpn` is not restarted with `openvpn`
 
 ## Not tested
 
-- An image built with `build/build.sh`, including the `build/Dockerfile` change.
 - Rootless Docker. It is not available on the test machine.
 - Installs without containers.
 
