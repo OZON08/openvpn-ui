@@ -73,7 +73,7 @@ sh -c "cd /go/src/github.com/OZON08/openvpn-ui/ && \
     git config --global --add safe.directory /go/src/github.com/OZON08/openvpn-ui && \
     go env -w GOFLAGS=\"-buildvcs=false\" && \
     bee version && \
-    CGO_ENABLED=1 CC=musl-gcc bee pack -exr='^vendor|^ace.tar.bz2|^data.db|^build|^README.md|^docs' && \
+    CGO_ENABLED=1 CC=musl-gcc bee pack -exr='^vendor|^ace.tar.bz2|^data.db|^build|^README.md|^docs|^server|^\.env' && \
     cd /app/qrencode && \
     go build -o qrencode main.go && \
     chmod +x /app/qrencode/qrencode && \

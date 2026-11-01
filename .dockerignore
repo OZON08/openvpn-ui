@@ -9,3 +9,7 @@ docs/
 *.db
 *.log
 .git/
+
+# Local deployment files can hold secrets
+server/
+.env

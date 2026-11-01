@@ -123,7 +123,7 @@ then
     go env -w GOFLAGS="-buildvcs=false"
     source ~/.bashrc
     bee version
-    bee pack -exr='^vendor|^ace.tar.bz2|^data.db|^build|^README.md|^docs'
+    bee pack -exr='^vendor|^ace.tar.bz2|^data.db|^build|^README.md|^docs|^server|^\.env'
 
     # Build qrencode
     echo "Building qrencode"
