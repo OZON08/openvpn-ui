@@ -44,6 +44,8 @@ jobs:
           file: ./Dockerfile.ci
           platforms: linux/amd64,linux/arm64,linux/arm/v7
           push: true
+          sbom: true
+          provenance: mode=max
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha

@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Images carry an SBOM** — every image has a list of its packages and Go modules in SPDX format and a provenance record attached.
 - **German and English** — the top bar switches the language, which otherwise follows the browser. Texts are in `conf/locale/de.json`.
 - **The installer chooses the TLS mode** — a new field on the OpenVPN Server page selects `tls-crypt` or `tls-auth`. Client profiles follow the active line in `server.conf`, so downloaded profiles match the server without saving the config first, and saving no longer switches the mode by accident.
 - **`build/build.sh` rejects armv5 and armv6** — the script stops with an error on these architectures. The armv6 path already failed before, because `arm32v5/golang` has no current image.

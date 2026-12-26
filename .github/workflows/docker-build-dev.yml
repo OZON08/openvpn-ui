@@ -31,6 +31,8 @@ jobs:
           file: ./Dockerfile.ci
           platforms: linux/amd64
           push: true
+          sbom: true
+          provenance: mode=max
           tags: ozon08/openvpn-ui:dev
           cache-from: type=gha
           cache-to: type=gha,mode=max
