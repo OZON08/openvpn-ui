@@ -54,6 +54,9 @@ func InitDB() {
 		logs.Error(err)
 		return
 	}
+	if err := removeOrphanedAssignments(); err != nil {
+		logs.Error(err)
+	}
 }
 
 func CreateDefaultUsers() {

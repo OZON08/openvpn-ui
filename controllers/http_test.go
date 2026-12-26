@@ -1,0 +1,232 @@
+package controllers_test
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/beego/beego/v2/client/orm"
+	"github.com/beego/beego/v2/server/web"
+	"gopkg.in/hlandau/passlib.v1"
+
+	"github.com/OZON08/openvpn-ui/lib"
+	"github.com/OZON08/openvpn-ui/models"
+	"github.com/OZON08/openvpn-ui/routers"
+	"github.com/OZON08/openvpn-ui/state"
+)
+
+const testPassword = "correct-horse-battery"
+
+var xsrfField = regexp.MustCompile(`name="_xsrf" value="([0-9a-f]+)"`)
+
+func TestMain(m *testing.M) {
+	dir, err := os.MkdirTemp("", "openvpn-ui-test")
+	if err != nil {
+		panic(err)
+	}
+	for _, sub := range []string{"pki", "clients"} {
+		must(os.MkdirAll(filepath.Join(dir, sub), 0o755))
+	}
+	must(os.WriteFile(filepath.Join(dir, "pki/index.txt"),
+		[]byte("V\t350101000000Z\t\tAA01\tunknown\t/CN=alice/name=alice/LocalIP=dynamic.pool/2FAName=alice\n"), 0o600))
+	must(os.WriteFile(filepath.Join(dir, "clients/alice.png"), []byte("qr of alice"), 0o600))
+	conf := filepath.Join(dir, "app.conf")
+	must(os.WriteFile(conf, []byte("SessionOn = true\nAuthType = password\ndbPath = "+filepath.Join(dir, "data.db")+"\n"), 0o600))
+
+	must(web.LoadAppConfig("ini", conf))
+	web.BConfig.WebConfig.ViewsPath = "../views"
+	models.InitDB()
+	state.GlobalCfg = models.Settings{OVConfigPath: dir, EasyRSAPath: dir}
+	lib.AddFuncMaps()
+	routers.Init("../conf")
+	web.InitBeegoBeforeTest(conf)
+
+	code := m.Run()
+	_ = os.RemoveAll(dir)
+	os.Exit(code)
+}
+
+func must(err error) {
+	if err != nil {
+		panic(err)
+	}
+}
+
+// browser keeps the session cookie and sends the form token of the last page.
+type browser struct {
+	t       *testing.T
+	cookies map[string]*http.Cookie
+	token   string
+}
+
+func (b *browser) do(method, path string, form url.Values) *httptest.ResponseRecorder {
+	b.t.Helper()
+	if form == nil {
+		form = url.Values{}
+	}
+	if method == http.MethodPost {
+		form.Set("_xsrf", b.token)
+	}
+	r := httptest.NewRequest(method, path, strings.NewReader(form.Encode()))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	for _, c := range b.cookies {
+		r.AddCookie(c)
+	}
+	w := httptest.NewRecorder()
+	web.BeeApp.Handlers.ServeHTTP(w, r)
+	for _, c := range w.Result().Cookies() {
+		b.cookies[c.Name] = c
+	}
+	if m := xsrfField.FindStringSubmatch(w.Body.String()); m != nil {
+		b.token = m[1]
+	}
+	return w
+}
+
+func (b *browser) sessionID() string {
+	if c := b.cookies[web.BConfig.WebConfig.Session.SessionName]; c != nil {
+		return c.Value
+	}
+	return ""
+}
+
+func addUser(t *testing.T, login string, admin bool) *models.User {
+	t.Helper()
+	hash, err := passlib.Hash(testPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := &models.User{Login: login, Name: login, Email: login + "@example.org", Password: hash, IsAdmin: admin}
+	if err := u.Insert(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = models.DeleteUser(u) })
+	return u
+}
+
+func loginAs(t *testing.T, login string) *browser {
+	t.Helper()
+	b := &browser{t: t, cookies: map[string]*http.Cookie{}}
+	b.do(http.MethodGet, "/login", nil)
+	if w := b.do(http.MethodPost, "/login", url.Values{"login": {login}, "password": {testPassword}}); w.Code != http.StatusSeeOther {
+		t.Fatalf("login of %s: status %d", login, w.Code)
+	}
+	return b
+}
+
+func findUser(login string) (*models.User, error) {
+	u := &models.User{Login: login}
+	return u, u.Read("Login")
+}
+
+func newUserForm(login, password, repeated string) url.Values {
+	return url.Values{"NewLogin": {login}, "NewName": {login}, "NewEmail": {login + "@example.org"},
+		"NewPassword": {password}, "NewRepassword": {repeated}}
+}
+
+// The image holds the TOTP secret.
+func TestQRCodeNeedsAccessToTheCertificate(t *testing.T) {
+	owner := addUser(t, "qr-owner", false)
+	addUser(t, "qr-other", false)
+	if err := models.AssignCert(owner.Id, "alice"); err != nil {
+		t.Fatal(err)
+	}
+	if w := loginAs(t, "qr-owner").do(http.MethodGet, "/displayimage/alice", nil); w.Code != http.StatusOK || w.Body.String() != "qr of alice" {
+		t.Errorf("owner: status %d, body %q", w.Code, w.Body)
+	}
+	if w := loginAs(t, "qr-other").do(http.MethodGet, "/displayimage/alice", nil); w.Code != http.StatusForbidden {
+		t.Errorf("other user: status %d, want 403", w.Code)
+	}
+}
+
+func TestNewUserInheritsNothingFromADeletedOne(t *testing.T) {
+	addUser(t, "inherit-admin", true)
+	former := addUser(t, "former", false)
+	if err := models.AssignCert(former.Id, "former-cert"); err != nil {
+		t.Fatal(err)
+	}
+	formerSession := loginAs(t, "former")
+	admin := loginAs(t, "inherit-admin")
+	admin.do(http.MethodGet, "/profile", nil)
+	admin.do(http.MethodPost, "/profile/delete/"+strconv.FormatInt(former.Id, 10), nil)
+	admin.do(http.MethodPost, "/profile/create", newUserForm("successor", testPassword, testPassword))
+
+	successor, err := findUser("successor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = models.DeleteUser(successor) })
+	if certs, _ := models.CertsForUser(successor.Id); len(certs) != 0 {
+		t.Errorf("new user has the certificates %v", certs)
+	}
+	if n, _ := orm.NewOrm().QueryTable(new(models.UserCertificate)).Filter("UserId", former.Id).Count(); n != 0 {
+		t.Errorf("%d assignments of the deleted user are left", n)
+	}
+	if w := formerSession.do(http.MethodGet, "/profile", nil); w.Code != http.StatusFound {
+		t.Errorf("session of the deleted user still works: status %d", w.Code)
+	}
+}
+
+func TestLoginChangesTheSessionID(t *testing.T) {
+	addUser(t, "fixation", false)
+	b := &browser{t: t, cookies: map[string]*http.Cookie{}}
+	b.do(http.MethodGet, "/login", nil)
+	before := b.sessionID()
+	b.do(http.MethodPost, "/login", url.Values{"login": {"fixation"}, "password": {testPassword}})
+	if before == "" || b.sessionID() == before {
+		t.Errorf("session ID before %q and after the login %q", before, b.sessionID())
+	}
+	if w := b.do(http.MethodGet, "/profile", nil); w.Code != http.StatusOK {
+		t.Errorf("not logged in with the new session: status %d", w.Code)
+	}
+}
+
+// The scripts are missing here, so each action fails.
+func TestFailedCertificateActionsAreReported(t *testing.T) {
+	addUser(t, "cert-admin", true)
+	admin := loginAs(t, "cert-admin")
+	admin.do(http.MethodGet, "/certificates", nil)
+	for _, path := range []string{"/certificates/revoke/alice/AA01/alice", "/certificates/burn/alice/AA01/alice", "/certificates/renew/alice/dynamic.pool/AA01/alice"} {
+		admin.do(http.MethodPost, path, nil)
+		if page := admin.do(http.MethodGet, "/certificates", nil); !strings.Contains(page.Body.String(), "alert-danger") {
+			t.Errorf("%s failed without a message", path)
+		}
+	}
+}
+
+func TestCreateUserRejectsBadInput(t *testing.T) {
+	addUser(t, "create-admin", true)
+	admin := loginAs(t, "create-admin")
+	admin.do(http.MethodGet, "/profile", nil)
+
+	admin.do(http.MethodPost, "/profile/create", newUserForm("mistyped", testPassword, testPassword+"x"))
+	if _, err := findUser("mistyped"); err == nil {
+		t.Error("user created although the passwords differ")
+	}
+	admin.do(http.MethodPost, "/profile/create", newUserForm("short", "elevenchars", "elevenchars"))
+	if _, err := findUser("short"); err == nil {
+		t.Error("user created with a password the profile page would reject")
+	}
+	form := newUserForm("other-login", testPassword, testPassword)
+	form.Set("NewName", "create-admin")
+	if w := admin.do(http.MethodPost, "/profile/create", form); !strings.Contains(w.Body.String(), "alert-warning") {
+		t.Error("no message for a name that is taken")
+	}
+}
+
+func TestFailedUserEditIsReported(t *testing.T) {
+	addUser(t, "edit-admin", true)
+	u := addUser(t, "edit-user", false)
+	admin := loginAs(t, "edit-admin")
+	admin.do(http.MethodGet, "/profile", nil)
+	w := admin.do(http.MethodPost, "/profile/edit/"+strconv.FormatInt(u.Id, 10), url.Values{"email": {"edit-admin@example.org"}})
+	if !strings.Contains(w.Body.String(), "alert-danger") {
+		t.Error("no message for an email address that is taken")
+	}
+}

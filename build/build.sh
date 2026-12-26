@@ -5,7 +5,7 @@ set -e  # Exit immediately if a command exits with a non-zero status. Set -x opt
 # Define the machine architecture
 # PLATFORM="linux/amd64" # arm64v8 = "linux/arm64/v8", arm32v7 - "linux/arm/v7", amd64 - "linux/amd64"
 ARCH=$(uname -m)
-GO_VERSION="1.26.10"
+GO_VERSION="1.27.5"
 case $ARCH in
   armv5*|armv6*)
     echo "Architecture $ARCH is not supported by this build script. Use armv7, arm64 or amd64." >&2

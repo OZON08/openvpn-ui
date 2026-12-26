@@ -167,6 +167,10 @@ func (c *LoginController) GoogleCallback() {
 		return
 	}
 
+	if !isVerifiedEmail(userinfo.VerifiedEmail) {
+		c.Ctx.WriteString("The email address is not verified")
+		return
+	}
 
 	// Check if the user's email domain is allowed
 	emailParts := strings.Split(userinfo.Email, "@")
@@ -239,4 +243,9 @@ func (c *LoginController) GoogleCallback() {
 	flash := web.NewFlash()
 	flash.Success("%s", c.T("Successfully logged in with Google"))
 	c.redirectWithFlash(flash, c.URLFor("MainController.Get"))
+}
+
+// isVerifiedEmail reports whether Google confirms that the address belongs to the account.
+func isVerifiedEmail(verified *bool) bool {
+	return verified != nil && *verified
 }

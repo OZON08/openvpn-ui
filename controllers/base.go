@@ -88,6 +88,10 @@ func (c *BaseController) DelLogin() {
 }
 
 func (c *BaseController) SetLogin(user *models.User) {
+	// A session ID known before the login must not become a logged-in session.
+	if err := c.SessionRegenerateID(); err != nil {
+		panic(err)
+	}
 	c.SetSession("userinfo", user.Id)
 	c.IsLogin = true
 	c.Userinfo = user
