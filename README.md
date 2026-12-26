@@ -215,6 +215,14 @@ iptables -A FORWARD -d 10.0.70.77 -s 10.0.70.88 -j DROP
   <details>
     <summary>With Dockerfile</summary>
 
+#### Software bill of materials
+
+Images have an SBOM in SPDX format and a provenance record attached. Show the package list with:
+
+```shell
+docker buildx imagetools inspect ozon08/openvpn-ui:latest --format '{{ json .SBOM }}'
+```
+
 #### Run this image using the Dockerfile
 
 Run the OpenVPN-UI image
