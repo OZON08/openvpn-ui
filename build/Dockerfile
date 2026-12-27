@@ -1,7 +1,7 @@
 # build.sh replaces the placeholder below with the Alpine image for the host architecture
 FROM DEFINE-YOUR-ARCH
 LABEL maintainer="OZON08 <65833863+OZON08@users.noreply.github.com>"
-LABEL version="0.9.8"
+LABEL version="0.9.9"
 WORKDIR /opt
 EXPOSE 8080/tcp
 

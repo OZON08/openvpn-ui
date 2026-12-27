@@ -3,7 +3,7 @@
     "info": {
         "title": "OpenVPN API",
         "description": "REST API allows you to control and monitor your OpenVPN server",
-        "version": "0.9.8",
+        "version": "0.9.9",
         "contact": {
             "url": "https://github.com/OZON08/openvpn-ui"
         }
