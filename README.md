@@ -404,6 +404,7 @@ A nightly run scans the released images of `openvpn-ui` and `openvpn-server`. If
 flowchart LR
   A[Scan at night] -->|Alpine package| B[Rebuild the release]
   A -->|Go module, update merged| C[Patch release]
+  C -.->|fails, but Alpine has fixes too| B
   B --> D[Tests on the candidate]
   C --> D
   D -->|pass| E[Move the tags]
@@ -412,7 +413,7 @@ flowchart LR
 
 Your server does not update itself. Get the new images with `docker compose pull`, then recreate the containers. To go back, set a fixed tag in your Compose file.
 
-For maintainers: the run is [nightly.yml](.github/workflows/nightly.yml). It moves tags only while the repository variable `NIGHTLY_PUBLISH` is `true`, and reports problems in an issue with the label `security-rebuild`. If a new version of `openvpn-ui` needs a new `openvpn-server`, release the server first, because the tests use its released image.
+For maintainers: the run is [nightly.yml](.github/workflows/nightly.yml). It moves tags only while the repository variable `NIGHTLY_PUBLISH` is `true`, and reports problems in an issue with the label `security-rebuild`, also when the Alpine version of an image gets no more security fixes. If a new version of `openvpn-ui` needs a new `openvpn-server`, release the server first, because the tests use its released image.
 
 ### Upgrade to new Version
 During the installtion or upgrade process OpenVPN-UI by itself does not do any changes to your OpenVPN server configuration or PKI infrastructure. However it is recommended to perform backup of your `PKI infrastructure`, `server.conf`, `client.conf` and `data.db` before following with upgrade steps.

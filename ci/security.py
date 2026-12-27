@@ -5,7 +5,7 @@ Usage:
                                        print none, rebuild, patch, issue or unpublished; CHANGED lists the
                                        files that changed on main since the release tag VERSION
   security.py check OLD NEW            exit code 1 if the candidate NEW must not replace OLD
-  security.py list REPORTS             print the findings as a Markdown list
+  security.py list REPORTS             print the findings and an Alpine without support as a Markdown list
   security.py go-version DOCKERFILE    print the Go version that builds the image
 REPORTS, OLD and NEW are directories written by scan.sh.
 """
@@ -19,7 +19,6 @@ from typing import NamedTuple
 DEPENDENCIES = ('go.mod', 'go.sum', 'vendor/', 'Dockerfile.ci', 'build/Dockerfile')
 # ... and may also hold changes that are not part of the image
 NOT_IN_IMAGE = ('.github/', 'ci/', 'dev/', 'docs/', 'tests/', '.gitignore', '.dockerignore', 'LICENSE')
-
 
 
 class Finding(NamedTuple):
@@ -94,6 +93,12 @@ def listing(found):
             for (kind, target, package), cves in groups.items()]
 
 
+def end_of_life(reports):
+    """An Alpine without support gets no fixes, so its scan looks clean."""
+    systems = [report.get('Metadata', {}).get('OS', {}) for report in reports]
+    return sorted({f'- Alpine {system["Name"]} (end of life)' for system in systems if system.get('EOSL')})
+
+
 def read(directory):
     return [json.loads(path.read_text()) for path in sorted(Path(directory).glob('*.json'))]
 
@@ -111,7 +116,8 @@ def main(command, *args):
         print(f'{len(old)} findings before, {len(new)} in the candidate')
         return 0 if candidate_ok(old, new) else 1
     elif command == 'list':
-        for line in listing(load(args[0])):
+        reports = read(args[0])
+        for line in end_of_life(reports) + listing(findings(reports)):
             print(line)
     elif command == 'go-version':
         print(go_version(Path(args[0]).read_text()))

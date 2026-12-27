@@ -17,7 +17,8 @@ WORKDIR /app/qrencode
 RUN go build -o qrencode main.go
 
 # ---- Stage 3: Final image ----
-FROM alpine:latest
+# With a version, so that a new Alpine arrives as a pull request of Dependabot and gets tested
+FROM alpine:3.25
 LABEL maintainer="OZON08 <65833863+OZON08@users.noreply.github.com>"
 
 WORKDIR /opt

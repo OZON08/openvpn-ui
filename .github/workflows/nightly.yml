@@ -30,6 +30,7 @@ jobs:
     outputs:
       ui_action: ${{ steps.decide.outputs.ui_action }}
       ui_version: ${{ steps.decide.outputs.ui_version }}
+      ui_alpine: ${{ steps.decide.outputs.ui_alpine }}
       server_action: ${{ steps.decide.outputs.server_action }}
       server_version: ${{ steps.decide.outputs.server_version }}
       publish: ${{ steps.publish.outputs.publish }}
@@ -71,9 +72,13 @@ jobs:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
       DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
 
+  # Also runs if a patch release fails, so that a broken Go module does not hold up the Alpine fixes
   ui:
-    needs: decide
-    if: needs.decide.outputs.ui_action == 'rebuild'
+    needs: [decide, patch-commit, patch-image]
+    if: >-
+      !cancelled() && needs.decide.result == 'success' && (needs.decide.outputs.ui_action == 'rebuild' ||
+      (needs.decide.outputs.ui_alpine == 'true' &&
+      (needs.patch-commit.result == 'failure' || needs.patch-image.result == 'failure')))
     uses: ./.github/workflows/publish.yml
     with:
       image: openvpn-ui
@@ -159,9 +164,9 @@ jobs:
           path: ${{ runner.temp }}
 
       - name: Push the tag
-        run: |
-          git fetch "$RUNNER_TEMP/release.bundle" HEAD
-          git push origin "FETCH_HEAD:refs/tags/v$VERSION"
+        env:
+          RELEASED: ${{ needs.decide.outputs.ui_version }}
+        run: ci/tag-release.sh "$VERSION" "$RELEASED" "$RUNNER_TEMP/release.bundle"
 
   patch-promote:
     needs: [patch-commit, patch-image, patch-tag]
@@ -202,7 +207,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-      RESULTS: ${{ toJSON(needs.*.result) }}
+      NEEDS: ${{ toJSON(needs) }}
       ACTIONS: ${{ needs.decide.outputs.ui_action }} ${{ needs.decide.outputs.server_action }}
       PUBLISH: ${{ needs.decide.outputs.publish }}
     steps:

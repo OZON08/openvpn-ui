@@ -1,6 +1,6 @@
 #!/bin/bash
-# Scans both images and decides what to do. Writes ui_action, ui_version, server_action and
-# server_version to GITHUB_OUTPUT, the reports to REPORTS and the findings to REPORTS/findings.md.
+# Scans both images and decides what to do. Writes ui_action, ui_version, ui_alpine and the same for
+# server to GITHUB_OUTPUT, the reports to REPORTS and the findings to REPORTS/findings.md.
 # Runs in a checkout of openvpn-ui with its history. FORCE=true rebuilds images without findings.
 set -euo pipefail
 : "${REPORTS:?}" "${GITHUB_OUTPUT:?}"
@@ -17,10 +17,12 @@ for IMAGE in openvpn-ui openvpn-server; do
   ACTION=$(python3 ci/security.py decide "$REPORTS/$IMAGE-scan" "$REPORTS/$IMAGE-changed.txt" "$VERSION")
   [ "$ACTION" != none ] || [ "${FORCE:-}" != true ] || ACTION=rebuild
   python3 ci/security.py list "$REPORTS/$IMAGE-scan" > "$REPORTS/$IMAGE.md"
+  ALPINE=false
+  ! grep -q '(alpine)' "$REPORTS/$IMAGE.md" || ALPINE=true
   if [ -s "$REPORTS/$IMAGE.md" ]; then
     printf '\n### %s %s: %s\n\n' "$IMAGE" "$VERSION" "$ACTION"
     head -n 100 "$REPORTS/$IMAGE.md"
   fi >> "$REPORTS/findings.md"
-  echo "$IMAGE $VERSION: $(wc -l < "$REPORTS/$IMAGE.md") packages with findings, $ACTION"
-  { echo "${IMAGE#openvpn-}_action=$ACTION"; echo "${IMAGE#openvpn-}_version=$VERSION"; } >> "$GITHUB_OUTPUT"
+  echo "$IMAGE $VERSION: $(wc -l < "$REPORTS/$IMAGE.md") lines in the report, $ACTION"
+  printf "${IMAGE#openvpn-}_%s\n" "action=$ACTION" "version=$VERSION" "alpine=$ALPINE" >> "$GITHUB_OUTPUT"
 done
