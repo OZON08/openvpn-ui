@@ -230,3 +230,18 @@ func TestFailedUserEditIsReported(t *testing.T) {
 		t.Error("no message for an email address that is taken")
 	}
 }
+
+func TestLoginErrorIsTranslated(t *testing.T) {
+	must(lib.LoadTranslations("../conf/locale"))
+	for lang, want := range map[string]string{
+		"de": "Anmeldename oder Passwort ist falsch",
+		"en": "invalid login or password",
+	} {
+		b := &browser{t: t, cookies: map[string]*http.Cookie{"lang": {Name: "lang", Value: lang}}}
+		b.do(http.MethodGet, "/login", nil)
+		w := b.do(http.MethodPost, "/login", url.Values{"login": {"nobody"}, "password": {"wrong"}})
+		if !strings.Contains(w.Body.String(), want) {
+			t.Errorf("%s: the page does not show %q", lang, want)
+		}
+	}
+}

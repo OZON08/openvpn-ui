@@ -245,6 +245,7 @@
 "Initialize PKI": "PKI initialisieren",
 "Initialize PKI by running &quot;easyrsa init-pki&quot;.": "Initialisiert die PKI mit &quot;easyrsa init-pki&quot;.",
 "Invalid certificate name": "Ungültiger Zertifikatsname",
+"invalid login or password": "Anmeldename oder Passwort ist falsch",
 "Invalid or missing CSRF token. Reload the page and try again.": "Sicherheitstoken ungültig oder fehlend. Laden Sie die Seite neu und versuchen Sie es erneut.",
 "Invalid source user ID": "Ungültige Quell-Benutzer-ID",
 "Invalid target user ID": "Ungültige Ziel-Benutzer-ID",

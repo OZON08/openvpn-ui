@@ -96,7 +96,7 @@ func (c *LoginController) Login() {
 	user, err := lib.Authenticate(login, password, authType)
 
 	if err != nil {
-		flash.Warning("%s", err.Error())
+		flash.Warning("%s", c.T(err.Error()))
 		flash.Store(&c.Controller)
 		return
 	}
