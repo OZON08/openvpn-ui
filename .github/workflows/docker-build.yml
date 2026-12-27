@@ -4,49 +4,50 @@ on:
   push:
     tags:
       - "v*"
+  # Builds and tests a candidate by hand. The release tags do not change.
   workflow_dispatch:
+    inputs:
+      image:
+        description: Image to build
+        type: choice
+        options:
+          - openvpn-ui
+          - openvpn-server
+      ref:
+        description: Tag or commit in the repository of the image
+        required: true
+      version:
+        description: Version without v
+        required: true
+
+permissions:
+  contents: read
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+  test:
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/test.yml
 
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
+  release:
+    needs: test
+    uses: ./.github/workflows/publish.yml
+    with:
+      image: openvpn-ui
+      ref: ${{ github.sha }}
+      version: ${{ github.ref_name }}
+      publish: true
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      - name: Login to Docker Hub
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: Docker metadata
-        id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          images: ozon08/openvpn-ui
-          # type=semver rejects 4-component tags like v0.9.7.1, so we use
-          # type=match with a regex that accepts both X.Y.Z and X.Y.Z.W.
-          tags: |
-            type=match,pattern=v(\d+\.\d+\.\d+(?:\.\d+)?),group=1
-            type=match,pattern=v(\d+\.\d+),group=1
-            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/') }}
-
-      - name: Build and push
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: ./Dockerfile.ci
-          platforms: linux/amd64,linux/arm64,linux/arm/v7
-          push: true
-          sbom: true
-          provenance: mode=max
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+  candidate:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/publish.yml
+    with:
+      image: ${{ inputs.image }}
+      ref: ${{ inputs.ref }}
+      version: ${{ inputs.version }}
+      publish: false
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
