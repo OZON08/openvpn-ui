@@ -64,6 +64,8 @@ type browser struct {
 	cookies map[string]*http.Cookie
 	token   string
 	address string // of the client, if a test needs its own
+
+	forwarded string // header X-Forwarded-For
 }
 
 func (b *browser) do(method, path string, form url.Values) *httptest.ResponseRecorder {
@@ -81,6 +83,9 @@ func (b *browser) do(method, path string, form url.Values) *httptest.ResponseRec
 	}
 	if b.address != "" {
 		r.RemoteAddr = b.address + ":1234"
+	}
+	if b.forwarded != "" {
+		r.Header.Set("X-Forwarded-For", b.forwarded)
 	}
 	w := httptest.NewRecorder()
 	web.BeeApp.Handlers.ServeHTTP(w, r)
@@ -292,6 +297,27 @@ func TestLoginIsLockedAfterFiveFailures(t *testing.T) {
 	b.address = "198.51.100.2"
 	if w := try(testPassword); w.Code != http.StatusSeeOther {
 		t.Errorf("another address is locked as well: status %d", w.Code)
+	}
+}
+
+func TestAuditLogIgnoresForgedAddresses(t *testing.T) {
+	addUser(t, "audit-user", false)
+	b := &browser{t: t, address: "198.51.100.7", forwarded: "203.0.113.66", cookies: map[string]*http.Cookie{}}
+	b.do(http.MethodGet, "/login", nil)
+	b.do(http.MethodPost, "/login", url.Values{"login": {"audit-user"}, "password": {testPassword}})
+	b.do(http.MethodGet, "/", nil)
+	b.do(http.MethodPost, "/logout", nil)
+	var entries []*models.AuditLog
+	if _, err := orm.NewOrm().QueryTable("audit_log").Filter("UserLogin", "audit-user").All(&entries); err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 2 {
+		t.Fatalf("found %d entries, want login and logout", len(entries))
+	}
+	for _, entry := range entries {
+		if entry.IPAddr != "198.51.100.7" {
+			t.Errorf("%s: address %s comes from the header of the client", entry.Action, entry.IPAddr)
+		}
 	}
 }
 

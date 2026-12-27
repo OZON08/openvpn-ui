@@ -1,13 +1,10 @@
 package lib
 
 import (
-	"net/http"
 	"net/netip"
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/beego/beego/v2/core/logs"
 )
 
 // An address may fail this many times more often than a single login from it, because users can share an address.
@@ -18,7 +15,6 @@ const addressFactor = 4
 type LoginLimiter struct {
 	max      int
 	lock     time.Duration
-	trusted  []netip.Prefix
 	now      func() time.Time
 	mu       sync.Mutex
 	attempts map[loginKey]*loginAttempts
@@ -34,69 +30,16 @@ type loginAttempts struct {
 	until time.Time // end of the lock, or when the failures are forgotten
 }
 
-// NewLoginLimiter allows max failures of a login, 0 switches the limit off. trustedProxies is a list of
-// addresses and networks, separated by commas, whose X-Forwarded-For header is used.
-func NewLoginLimiter(max int, lock time.Duration, trustedProxies string) *LoginLimiter {
-	l := &LoginLimiter{max: max, lock: lock, now: time.Now, attempts: map[loginKey]*loginAttempts{}}
-	for _, entry := range strings.Split(trustedProxies, ",") {
-		if entry = strings.TrimSpace(entry); entry == "" {
-			continue
-		}
-		prefix, err := netip.ParsePrefix(entry)
-		if addr, addrErr := netip.ParseAddr(entry); addrErr == nil {
-			prefix, err = netip.PrefixFrom(addr, addr.BitLen()), nil
-		}
-		if err != nil {
-			logs.Error("Trusted proxy ignored: %v", err)
-			continue
-		}
-		l.trusted = append(l.trusted, prefix)
-	}
-	return l
+// NewLoginLimiter allows max failures of a login, 0 switches the limit off.
+func NewLoginLimiter(max int, lock time.Duration) *LoginLimiter {
+	return &LoginLimiter{max: max, lock: lock, now: time.Now, attempts: map[loginKey]*loginAttempts{}}
 }
 
-// Address returns the address of the client, or its /64 network for IPv6, where a client has many addresses.
-// Anyone can send X-Forwarded-For, so only the entries added by trusted proxies count.
-func (l *LoginLimiter) Address(r *http.Request) string {
-	addr, ok := parseAddress(r.RemoteAddr)
-	if !ok {
-		return r.RemoteAddr
-	}
-	forwarded := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
-	for i := len(forwarded) - 1; i >= 0 && l.trusts(addr); i-- {
-		next, ok := parseAddress(strings.TrimSpace(forwarded[i]))
-		if !ok {
-			break
-		}
-		addr = next
-	}
-	if addr.Is6() {
-		return netip.PrefixFrom(addr, 64).Masked().String()
-	}
-	return addr.String()
-}
-
-func (l *LoginLimiter) trusts(addr netip.Addr) bool {
-	for _, prefix := range l.trusted {
-		if prefix.Contains(addr) {
-			return true
-		}
-	}
-	return false
-}
-
-func parseAddress(text string) (netip.Addr, bool) {
-	addr, err := netip.ParseAddr(text)
-	if err != nil {
-		var withPort netip.AddrPort
-		withPort, err = netip.ParseAddrPort(text)
-		addr = withPort.Addr()
-	}
-	return addr.Unmap().WithZone(""), err == nil
-}
-
-// keys returns the counters of an attempt with their limits.
+// keys returns the counters of an attempt with their limits. An IPv6 client has many addresses, so its /64 network counts.
 func (l *LoginLimiter) keys(address, login string) map[loginKey]int {
+	if addr, err := netip.ParseAddr(address); err == nil && addr.Is6() {
+		address = netip.PrefixFrom(addr, 64).Masked().String()
+	}
 	login = strings.ToLower(strings.TrimSpace(login))
 	login = login[:min(len(login), 64)] // a long name must not fill the memory
 	return map[loginKey]int{{address: address, login: login}: l.max, {address: address, anyLogin: true}: l.max * addressFactor}

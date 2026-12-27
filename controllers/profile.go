@@ -100,7 +100,7 @@ func (c *ProfileController) Post() {
 		flash.Error("%s", err.Error())
 	} else {
 		flash.Success("%s", c.T("Profile has been updated!"))
-		models.WriteAuditLog(c.Userinfo.Id, c.Userinfo.Login, "user.update", c.Userinfo.Login, "", c.Ctx.Input.IP())
+		c.audit("user.update", c.Userinfo.Login)
 	}
 	flash.Store(&c.Controller)
 	c.List()
@@ -207,7 +207,7 @@ func (c *ProfileController) Create() {
 		if created {
 			logs.Info("New user with login \"" + user.Login + "\" created successfully.")
 			flash.Success(c.T("New user with login \"%s\" created successfully."), user.Login)
-			models.WriteAuditLog(c.Userinfo.Id, c.Userinfo.Login, "user.create", user.Login, "", c.Ctx.Input.IP())
+			c.audit("user.create", user.Login)
 		} else {
 			flash.Warning(c.T("A user with the name \"%s\" already exists!"), user.Name)
 		}
@@ -301,7 +301,7 @@ func (c *ProfileController) DeleteUser() {
 
 	logs.Info("User with login \""+user.Login+"\" deleted. It had user ID: ", id)
 	flash.Success(c.T("User \"%s\" deleted successfully."), user.Login)
-	models.WriteAuditLog(c.Userinfo.Id, c.Userinfo.Login, "user.delete", user.Login, "", c.Ctx.Input.IP())
+	c.audit("user.delete", user.Login)
 	c.redirectWithFlash(flash, target)
 }
 
@@ -328,7 +328,7 @@ func (c *ProfileController) AssignCert() {
 		flash.Error(c.T("Failed to assign certificate: %s"), err.Error())
 	} else {
 		flash.Success(c.T("Certificate \"%s\" assigned successfully"), certName)
-		models.WriteAuditLog(c.Userinfo.Id, c.Userinfo.Login, "cert.assign", certName, "", c.Ctx.Input.IP())
+		c.audit("cert.assign", certName)
 	}
 	c.redirectWithFlash(flash, c.URLFor("ProfileController.Get"))
 }
@@ -356,7 +356,7 @@ func (c *ProfileController) RemoveCert() {
 		flash.Error(c.T("Failed to remove certificate: %s"), err.Error())
 	} else {
 		flash.Success(c.T("Certificate \"%s\" removed"), certName)
-		models.WriteAuditLog(c.Userinfo.Id, c.Userinfo.Login, "cert.unassign", certName, "", c.Ctx.Input.IP())
+		c.audit("cert.unassign", certName)
 	}
 	c.redirectWithFlash(flash, c.URLFor("ProfileController.Get"))
 }

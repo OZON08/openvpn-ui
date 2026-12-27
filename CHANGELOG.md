@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - **Limit for failed logins** — after 5 failures, a login is locked for 15 minutes, only for the address the attempts came from. The audit log shows it as `login.locked`. Behind a reverse proxy, set `OPENVPN_UI_TRUSTED_PROXIES`, otherwise all users share its address. See the [README](README.md#limit-for-failed-logins).
+- **Addresses in the audit log cannot be forged** — it used the header `X-Forwarded-For` of any client. Now the header only counts from the proxies in `OPENVPN_UI_TRUSTED_PROXIES`. Without this setting, the audit log shows the address of your reverse proxy.
 
 ## [0.9.10] - 2026-12-27
 

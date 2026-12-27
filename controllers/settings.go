@@ -49,7 +49,7 @@ func (c *SettingsController) Post() {
 		state.GlobalCfgMu.Lock()
 		state.GlobalCfg = settings
 		state.GlobalCfgMu.Unlock()
-		models.WriteAuditLog(c.Userinfo.Id, c.Userinfo.Login, "settings.save", "", "", c.Ctx.Input.IP())
+		c.audit("settings.save", "")
 	}
 	flash.Store(&c.Controller)
 }

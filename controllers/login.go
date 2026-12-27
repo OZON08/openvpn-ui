@@ -82,8 +82,7 @@ var loginLimiter = sync.OnceValue(func() *lib.LoginLimiter {
 	if minutes < 1 {
 		minutes = 15
 	}
-	return lib.NewLoginLimiter(web.AppConfig.DefaultInt("LoginMaxFailures", 5), time.Duration(minutes)*time.Minute,
-		web.AppConfig.DefaultString("TrustedProxies", ""))
+	return lib.NewLoginLimiter(web.AppConfig.DefaultInt("LoginMaxFailures", 5), time.Duration(minutes)*time.Minute)
 })
 
 func (c *LoginController) showLocked(wait time.Duration) {
@@ -119,7 +118,7 @@ func (c *LoginController) Login() {
 		return
 	}
 	limiter := loginLimiter()
-	address := limiter.Address(c.Ctx.Request)
+	address := c.clientAddress()
 	if wait := limiter.Begin(address, login); wait > 0 {
 		c.showLocked(wait)
 		return
@@ -129,7 +128,7 @@ func (c *LoginController) Login() {
 	if err != nil {
 		if wait := limiter.Remaining(address, login); wait > 0 {
 			logs.Warn("Login locked for %s after too many failures. If this is the address of a reverse proxy, set OPENVPN_UI_TRUSTED_PROXIES.", address)
-			models.WriteAuditLog(0, "", "login.locked", login[:min(len(login), 64)], "", address)
+			c.audit("login.locked", login[:min(len(login), 64)])
 			c.showLocked(wait)
 			return
 		}
@@ -148,13 +147,13 @@ func (c *LoginController) Login() {
 	flash.Success("%s", c.T("Successfully logged in"))
 
 	c.SetLogin(user)
-	models.WriteAuditLog(user.Id, user.Login, "login", "", "", c.Ctx.Input.IP())
+	c.audit("login", "")
 	c.redirectWithFlash(flash, c.URLFor("MainController.Get"))
 }
 
 func (c *LoginController) Logout() {
 	if c.Userinfo != nil {
-		models.WriteAuditLog(c.Userinfo.Id, c.Userinfo.Login, "logout", "", "", c.Ctx.Input.IP())
+		c.audit("logout", "")
 	}
 	c.DelLogin()
 	flash := web.NewFlash()
@@ -276,7 +275,7 @@ func (c *LoginController) GoogleCallback() {
 	}
 
 	c.SetLogin(user)
-	models.WriteAuditLog(user.Id, user.Login, "login", "", "", c.Ctx.Input.IP())
+	c.audit("login", "")
 
 	flash := web.NewFlash()
 	flash.Success("%s", c.T("Successfully logged in with Google"))
