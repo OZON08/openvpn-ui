@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Monitor with status version 3** — it showed no clients, because OpenVPN separates the columns of this version by tabs.
 - **Image names in the README** — `docker pull` refused the upper case letters.
 - **Address of IPv6-only clients** — the monitor showed no address, or a network behind the client, if the client has no IPv4 address in the VPN.
 
