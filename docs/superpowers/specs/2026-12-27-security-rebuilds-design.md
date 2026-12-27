@@ -74,7 +74,8 @@ One workflow covers both images, because the stack test needs the pair anyway.
 - Dependabot checks the base images daily instead of weekly. Its security updates are already on.
 - After the merge, the nightly run creates the patch release if only dependency files, Dockerfiles or
   workflows changed since the last tag. Otherwise it opens an issue, because `main` holds other work.
-- The run sets the version in all files, adds a changelog entry, commits and tags.
+- The run sets the version in all files, adds a changelog entry and pushes this commit only as a tag.
+  `main` is protected and changes by pull requests only, so it gets the entry with the next release by hand.
 - `qrencode` is cloned by tag in `Dockerfile.ci`, which Dependabot does not see. A finding there opens
   an issue.
 
@@ -90,8 +91,8 @@ One workflow covers both images, because the stack test needs the pair anyway.
 
 The stack test works on a GitHub runner, promotion by digest keeps SBOM and provenance, and the token
 of `openvpn-ui` may push `openvpn-server`. GitHub disables schedules after 60 days without activity,
-and no documented way avoids this without a commit. The run therefore commits the date of the last
-scan when `main` had no commit for 45 days.
+and no documented way avoids this without a commit. After 45 quiet days the issue
+therefore reminds OZON08 to merge something.
 
 ## Order
 

@@ -1,6 +1,8 @@
 """Sets version and changelog of a patch release that only updates dependencies.
 
-Usage: release.py DATE REPORTS   run in the root of the repository, prints the new version
+Usage: release.py RELEASED DATE REPORTS   run in the root of the repository, prints the new version
+RELEASED is the highest released version. The files on main may hold an older one, because a patch
+release only gets a tag.
 """
 import re
 import sys
@@ -55,8 +57,8 @@ def summary(findings):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 3:
+    if len(sys.argv) != 4:
         sys.exit(__doc__)
-    version = next_version(current_version(Path()))
-    prepare(Path(), version, sys.argv[1], summary(load(sys.argv[2])))
+    version = next_version(sys.argv[1])
+    prepare(Path(), version, sys.argv[2], summary(load(sys.argv[3])))
     print(version)

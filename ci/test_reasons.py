@@ -24,6 +24,10 @@ class ReasonsTest(unittest.TestCase):
                 self.assertEqual(len(found), 1)
                 self.assertIn(expected, found[0])
 
+    def test_a_quiet_repository(self):
+        self.assertEqual(reasons(['success'], ['none'], True, '', 45), [])
+        self.assertIn('60 days', reasons(['success'], ['none'], True, '', 46)[0])
+
     def test_a_forced_rebuild_without_findings_is_no_reason(self):
         self.assertEqual(reasons(['success'], ['rebuild', 'rebuild'], False, ''), [])
 
