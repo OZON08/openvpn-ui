@@ -25,7 +25,7 @@ body:
     attributes:
       label: Versions
       description: The version of the UI is in the footer. Please add the version of the server image.
-      placeholder: openvpn-ui 0.9.9, openvpn-server 0.6.4
+      placeholder: openvpn-ui 0.9.10, openvpn-server 0.6.5
     validations:
       required: true
   - type: dropdown

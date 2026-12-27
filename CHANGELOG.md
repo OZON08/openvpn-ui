@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.10] - 2026-12-27
+
+### Upgrade notes
+
+- From 0.9.9, only the image changes. Update `openvpn-server` to v0.6.5 as well to see its version on the start page. The order does not matter.
+- From an earlier version, follow the upgrade notes of 0.9.8 below.
+
 ### Added
 
 - **Version of the server image on the start page** — next to the version of OpenVPN. It needs `openvpn-server` 0.6.5 or newer, older images show "unknown".
