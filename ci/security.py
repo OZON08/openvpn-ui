@@ -15,7 +15,7 @@ from typing import NamedTuple
 # A patch release needs a change in one of these ...
 DEPENDENCIES = ('go.mod', 'go.sum', 'vendor/', 'Dockerfile.ci', 'build/Dockerfile')
 # ... and may also hold changes that are not part of the image
-NOT_IN_IMAGE = ('.github/', 'ci/', 'tests/', 'docs/')
+NOT_IN_IMAGE = ('.github/', 'ci/', 'dev/', 'docs/', 'tests/', '.gitignore', '.dockerignore', 'LICENSE')
 
 
 class Finding(NamedTuple):

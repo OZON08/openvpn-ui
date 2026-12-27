@@ -1286,6 +1286,10 @@ Then, if your user have enough privilegies you can Create new profile or manage 
 
 <img src="https://github.com/OZON08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Logs.png" alt="OpenVPN-UI Logs screen" width="1000" border="1" />
 
+## Contributing
+
+Help is welcome. [CONTRIBUTING.md](CONTRIBUTING.md) shows how to start the development environment, run the tests and send a pull request. Report security problems as described in [SECURITY.md](SECURITY.md).
+
 ## Дякую and Kudos to the initiator of this project
 
 Kudos to @adamwalach for development of the original [OpenVPN-WEB-UI](https://github.com/adamwalach/openvpn-web-ui) project which was used as solid foundation for OpenVPN UI.

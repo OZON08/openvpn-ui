@@ -24,6 +24,7 @@ class DecideTest(unittest.TestCase):
             ({GO}, ['docs/a.md', 'README.md', '.github/workflows/test.yml'], 'issue'),  # nothing that fixes it
             ({GO}, ['go.mod', 'vendor/x/y.go', 'Dockerfile.ci'], 'patch'),
             ({GO}, ['go.mod', 'docs/a.md', 'ci/security.py'], 'patch'),
+            ({GO}, ['go.mod', 'dev/dev.sh', '.gitignore', '.dockerignore', 'LICENSE'], 'patch'),
             ({GO}, ['go.mod', 'controllers/login.go'], 'issue'),
             ({GO}, ['go.mod', 'controllers/README.md.go'], 'issue'),
             ({GO, APK}, [], 'rebuild'),  # an open Go finding does not block Alpine

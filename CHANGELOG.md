@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Image names in the README** — `docker pull` refused the upper case letters.
 
+### Added
+
+- **Development environment** — `dev/dev.sh up` starts the UI from the source together with a server.
+- **Guide for contributors** — `CONTRIBUTING.md`, `SECURITY.md` and templates for issues and pull requests.
+
 ## [0.9.8] - 2026-12-27
 
 ### Upgrade notes

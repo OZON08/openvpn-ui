@@ -1,0 +1,63 @@
+# Development only, start it with dev/dev.sh. The UI is built from the source of this checkout.
+name: openvpn-dev
+
+services:
+  openvpn:
+    image: ${SERVER_IMAGE:-ozon08/openvpn-server:latest}
+    ports:
+      - "127.0.0.1:1194:1194/udp"
+    environment:
+      TRUST_SUB: "10.0.70.0/24"
+      GUEST_SUB: "10.0.71.0/24"
+      HOME_SUB: "192.168.88.0/24"
+    volumes:
+      - ./data/pki:/etc/openvpn/pki
+      - ./data/clients:/etc/openvpn/clients
+      - ./data/config:/etc/openvpn/config
+      - ./data/staticclients:/etc/openvpn/staticclients
+      - ./data/server.conf:/etc/openvpn/server.conf
+      - ./data/run:/etc/openvpn/run
+      - ./data/log:/var/log/openvpn
+      - ./data/fw-rules.sh:/opt/app/fw-rules.sh:ro
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    sysctls:
+      net.ipv4.ip_forward: "1"
+    restart: always
+    healthcheck:
+      test: ["CMD-SHELL", "test -S /etc/openvpn/run/mi.sock && pgrep openvpn >/dev/null"]
+      interval: 3s
+      timeout: 5s
+      retries: 100
+
+  openvpn-ui:
+    build:
+      context: ..
+      dockerfile: Dockerfile.ci
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      OPENVPN_ADMIN_USERNAME: admin
+      OPENVPN_ADMIN_PASSWORD: ${OPENVPN_ADMIN_PASSWORD:?start with dev/dev.sh up}
+    volumes:
+      - ./data/server.conf:/etc/openvpn/server.conf
+      - ./data/config:/etc/openvpn/config
+      - ./data/clients:/etc/openvpn/clients
+      - ./data/staticclients:/etc/openvpn/staticclients
+      - ./data/pki:/etc/openvpn/pki
+      - ./data/run:/etc/openvpn/run
+      - ./data/log:/etc/openvpn/log:ro
+      - ./data/log:/var/log/openvpn:ro
+      - ./data/db:/opt/openvpn-ui/db
+      - ./data/pki:/usr/share/easy-rsa/pki
+    restart: always
+    healthcheck:
+      test: ["CMD", "wget", "-qO/dev/null", "http://localhost:8080/login"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    depends_on:
+      openvpn:
+        condition: service_healthy
