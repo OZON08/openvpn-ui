@@ -1,7 +1,7 @@
 #!/bin/bash
 # Points the release tags of a repository to a tested image.
 # Usage: promote.sh REPOSITORY VERSION DIGEST RELEASED
-# RELEASED is the version of the latest GitHub release. An older version must not take over its tags.
+# RELEASED is the highest version in the repository. An older version must not take over its tags.
 set -euo pipefail
 REPOSITORY=$1 VERSION=${2#v} DIGEST=$3 RELEASED=${4#v}
 
