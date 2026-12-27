@@ -911,7 +911,7 @@ The audit log shows a lock as `login.locked`. To remove all locks, restart the c
 | `LoginLockMinutes` | `OPENVPN_UI_LOGIN_LOCK_MINUTES` | `15` | Duration of the lock |
 | `TrustedProxies` | `OPENVPN_UI_TRUSTED_PROXIES` | *(empty)* | Addresses or networks of your reverse proxies, separated by commas, such as `172.18.0.5` or `172.18.0.0/16` |
 
-**Behind a reverse proxy** such as nginx, Traefik or Caddy, all attempts come from the address of the proxy. Then somebody else can lock your login. Set `OPENVPN_UI_TRUSTED_PROXIES` to the address of the proxy, and OpenVPN UI uses the address in the header `X-Forwarded-For`. Only list proxies you run: everyone in this list can choose the address that is counted.
+**Behind a reverse proxy** such as nginx, Traefik or Caddy, all attempts come from the address of the proxy. Then somebody else can lock your login. Set `OPENVPN_UI_TRUSTED_PROXIES` to the address of the proxy, and OpenVPN UI uses the address in the header `X-Forwarded-For`, also for the audit log. Only list proxies you run: everyone in this list can choose the address that is used.
 
 ### Authentication with Google APIs (OAuth 2.0)
 Starting from vestion `0.9.5.5` OpenVPN-UI support [OAuth 2.0 authentication with Google APIs](https://developers.google.com/identity/protocols/oauth2).

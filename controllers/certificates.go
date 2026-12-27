@@ -200,7 +200,7 @@ func (c *CertificatesController) Post() {
 			} else {
 				flash.Success(c.T("Success! Certificate for the name \"%s\" has been created"), cParams.Name)
 				flash.Store(&c.Controller)
-				models.WriteAuditLog(c.Userinfo.Id, c.Userinfo.Login, "cert.create", cParams.Name, "", c.Ctx.Input.IP())
+				c.audit("cert.create", cParams.Name)
 			}
 		}
 	}
@@ -226,7 +226,7 @@ func (c *CertificatesController) Revoke() {
 		flash.Error(c.T("The certificate \"%s\" could not be revoked. See the log for details."), name)
 	} else {
 		flash.Success(c.T("Success! Certificate for the name \"%s\" and serial \"%s\" has been revoked"), name, serial)
-		models.WriteAuditLog(c.Userinfo.Id, c.Userinfo.Login, "cert.revoke", name, "", c.Ctx.Input.IP())
+		c.audit("cert.revoke", name)
 	}
 	c.redirectWithFlash(flash, c.URLFor("CertificatesController.Get"))
 }
@@ -253,7 +253,7 @@ func (c *CertificatesController) Burn() {
 		flash.Error(c.T("The certificate \"%s\" could not be removed. See the log for details."), CN)
 	} else {
 		flash.Success(c.T("Success! Certificate for the name \"%s\" and serial \"%s\" has been removed"), CN, serial)
-		models.WriteAuditLog(c.Userinfo.Id, c.Userinfo.Login, "cert.burn", CN, "", c.Ctx.Input.IP())
+		c.audit("cert.burn", CN)
 		if err := clearFreeCertName(CN); err != nil {
 			logs.Error(err)
 		}
@@ -277,7 +277,7 @@ func (c *CertificatesController) Renew() {
 		flash.Error(c.T("The certificate \"%s\" could not be renewed. See the log for details."), name)
 	} else {
 		flash.Success(c.T("Success! Certificate for the name \"%s\" and IP \"%s\" and Serial \"%s\" has been renewed"), name, localip, serial)
-		models.WriteAuditLog(c.Userinfo.Id, c.Userinfo.Login, "cert.renew", name, "", c.Ctx.Input.IP())
+		c.audit("cert.renew", name)
 	}
 	c.redirectWithFlash(flash, c.URLFor("CertificatesController.Get"))
 }

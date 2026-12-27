@@ -5,6 +5,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 
 	mi "github.com/OZON08/openvpn-server-config/server/mi"
 	"github.com/beego/beego/v2/core/logs"
@@ -115,6 +116,24 @@ func (c *BaseController) T(text string) string {
 	return lib.Translate(lang, text)
 }
 
+// trustedProxies is read at the first request, when the configuration is loaded.
+var trustedProxies = sync.OnceValue(func() lib.TrustedProxies {
+	return lib.ParseTrustedProxies(web.AppConfig.DefaultString("TrustedProxies", ""))
+})
+
+func (c *BaseController) clientAddress() string {
+	return trustedProxies().ClientAddress(c.Ctx.Request)
+}
+
+// audit records an action of the logged-in user, or of nobody before the login.
+func (c *BaseController) audit(action, target string) {
+	var user models.User
+	if c.Userinfo != nil {
+		user = *c.Userinfo
+	}
+	models.WriteAuditLog(user.Id, user.Login, action, target, "", c.clientAddress())
+}
+
 // restartFlash stops the process of a container and reports the outcome.
 func (c *BaseController) restartFlash(name string) *web.FlashData {
 	flash := web.NewFlash()
@@ -123,7 +142,7 @@ func (c *BaseController) restartFlash(name string) *web.FlashData {
 		flash.Error("%s", err.Error())
 		return flash
 	}
-	models.WriteAuditLog(c.Userinfo.Id, c.Userinfo.Login, "container.restart", name, "", c.Ctx.Input.IP())
+	c.audit("container.restart", name)
 	flash.Success(c.T(`Container "%s" was stopped. It starts again if it has restart: always.`), name)
 	return flash
 }

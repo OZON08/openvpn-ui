@@ -142,6 +142,23 @@ func TestFieldsHaveLabels(t *testing.T) {
 	}
 }
 
+// Beego takes the address from a header that anyone can send, clientAddress does not.
+func TestNoControllerTrustsTheHeaderOfTheClient(t *testing.T) {
+	files, err := filepath.Glob("*.go")
+	if err != nil || len(files) == 0 {
+		t.Fatal("no controllers found", err)
+	}
+	for _, file := range files {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.HasSuffix(file, "_test.go") && strings.Contains(string(raw), "Input.IP()") {
+			t.Errorf("%s uses Input.IP()", file)
+		}
+	}
+}
+
 func TestIsVerifiedEmail(t *testing.T) {
 	yes, no := true, false
 	if !isVerifiedEmail(&yes) || isVerifiedEmail(&no) || isVerifiedEmail(nil) {

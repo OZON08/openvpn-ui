@@ -1,16 +1,15 @@
 package lib
 
 import (
-	"net/http/httptest"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 )
 
-func newTestLimiter(max int, trusted string) (*LoginLimiter, *time.Time) {
+func newTestLimiter(max int, lock time.Duration) (*LoginLimiter, *time.Time) {
 	now := time.Unix(1000, 0)
-	limiter := NewLoginLimiter(max, 15*time.Minute, trusted)
+	limiter := NewLoginLimiter(max, lock)
 	limiter.now = func() time.Time { return now }
 	return limiter, &now
 }
@@ -22,7 +21,7 @@ func fail(l *LoginLimiter, address, login string, times int) {
 }
 
 func TestLoginIsLockedAfterTooManyFailures(t *testing.T) {
-	l, now := newTestLimiter(5, "")
+	l, now := newTestLimiter(5, 15*time.Minute)
 	fail(l, "192.0.2.1", "admin", 4)
 	if wait := l.Remaining("192.0.2.1", "admin"); wait != 0 {
 		t.Fatalf("locked for %s after 4 failures", wait)
@@ -48,7 +47,7 @@ func TestLoginIsLockedAfterTooManyFailures(t *testing.T) {
 }
 
 func TestOldFailuresAreForgotten(t *testing.T) {
-	l, now := newTestLimiter(5, "")
+	l, now := newTestLimiter(5, 15*time.Minute)
 	for range 30 {
 		fail(l, "192.0.2.1", "admin", 1)
 		*now = now.Add(5 * time.Minute)
@@ -64,7 +63,7 @@ func TestOldFailuresAreForgotten(t *testing.T) {
 }
 
 func TestAddressIsLockedForAllLogins(t *testing.T) {
-	l, _ := newTestLimiter(5, "")
+	l, _ := newTestLimiter(5, 15*time.Minute)
 	for i := range 20 {
 		if wait := l.Begin("192.0.2.1", string(rune('a'+i))); wait != 0 {
 			t.Fatalf("locked at attempt %d", i+1)
@@ -79,7 +78,7 @@ func TestAddressIsLockedForAllLogins(t *testing.T) {
 }
 
 func TestSuccessfulLoginClearsOnlyItsOwnFailures(t *testing.T) {
-	l, _ := newTestLimiter(5, "")
+	l, _ := newTestLimiter(5, 15*time.Minute)
 	for range 10 { // somebody with an account logs in between the guesses
 		l.Begin("192.0.2.1", "alice")
 		l.Succeed("192.0.2.1", "alice")
@@ -97,7 +96,7 @@ func TestSuccessfulLoginClearsOnlyItsOwnFailures(t *testing.T) {
 }
 
 func TestParallelAttemptsCannotExceedTheLimit(t *testing.T) {
-	l, _ := newTestLimiter(5, "")
+	l, _ := newTestLimiter(5, 15*time.Minute)
 	var allowed atomic.Int32
 	var group sync.WaitGroup
 	for range 100 {
@@ -116,40 +115,22 @@ func TestParallelAttemptsCannotExceedTheLimit(t *testing.T) {
 }
 
 func TestLimitCanBeSwitchedOff(t *testing.T) {
-	l, _ := newTestLimiter(0, "")
+	l, _ := newTestLimiter(0, 15*time.Minute)
 	fail(l, "192.0.2.1", "admin", 50)
 	if l.Begin("192.0.2.1", "admin") != 0 {
 		t.Error("0 must switch the limit off")
 	}
 }
 
-func TestClientAddress(t *testing.T) {
-	for _, tc := range []struct {
-		name, trusted, peer string
-		forwarded           []string
-		want                string
-	}{
-		{"direct", "", "192.0.2.1:999", nil, "192.0.2.1"},
-		{"forged header", "", "192.0.2.1:999", []string{"10.0.0.1"}, "192.0.2.1"},
-		{"forged header, other proxy trusted", "10.0.0.1", "192.0.2.1:999", []string{"10.0.0.1"}, "192.0.2.1"},
-		{"trusted proxy", "10.0.0.0/8", "10.0.0.2:999", []string{"192.0.2.1"}, "192.0.2.1"},
-		{"client adds an entry", "10.0.0.2", "10.0.0.2:999", []string{"203.0.113.7, 192.0.2.1"}, "192.0.2.1"},
-		{"client adds a header", "10.0.0.2", "10.0.0.2:999", []string{"203.0.113.7", "192.0.2.1"}, "192.0.2.1"},
-		{"two trusted proxies", "10.0.0.2, 10.0.0.3", "10.0.0.2:999", []string{"192.0.2.1, 10.0.0.3"}, "192.0.2.1"},
-		{"entry with a port", "10.0.0.2", "10.0.0.2:999", []string{"192.0.2.1:4711"}, "192.0.2.1"},
-		{"broken entry", "10.0.0.2", "10.0.0.2:999", []string{"192.0.2.1, x"}, "10.0.0.2"},
-		{"trusted proxy without header", "10.0.0.2", "10.0.0.2:999", nil, "10.0.0.2"},
-		{"broken setting trusts nobody", "x, 10.0.0.0/99", "10.0.0.2:999", []string{"192.0.2.1"}, "10.0.0.2"},
-		{"IPv6 counts by network", "", "[2001:db8:1:2:3:4:5:6]:999", nil, "2001:db8:1:2::/64"},
-		{"IPv4 in IPv6", "10.0.0.2", "[::ffff:10.0.0.2]:999", []string{"::ffff:192.0.2.1"}, "192.0.2.1"},
-	} {
-		r := httptest.NewRequest("POST", "/login", nil)
-		r.RemoteAddr = tc.peer
-		for _, value := range tc.forwarded {
-			r.Header.Add("X-Forwarded-For", value)
-		}
-		if got := NewLoginLimiter(5, time.Minute, tc.trusted).Address(r); got != tc.want {
-			t.Errorf("%s: got %s, want %s", tc.name, got, tc.want)
-		}
+func TestIPv6CountsByNetwork(t *testing.T) {
+	l, _ := newTestLimiter(5, 15*time.Minute)
+	for _, host := range []string{"1", "2", "3", "4", "5"} {
+		l.Begin("2001:db8:1:2::"+host, "admin")
+	}
+	if l.Begin("2001:db8:1:2::6", "admin") == 0 {
+		t.Error("another address of the same network is not locked")
+	}
+	if l.Begin("2001:db8:1:3::1", "admin") != 0 {
+		t.Error("another network is locked as well")
 	}
 }

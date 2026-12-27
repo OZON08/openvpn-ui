@@ -4,7 +4,6 @@ import (
 	"github.com/beego/beego/v2/core/logs"
 	"github.com/beego/beego/v2/server/web"
 	"github.com/OZON08/openvpn-ui/lib"
-	"github.com/OZON08/openvpn-ui/models"
 )
 
 type DangerController struct {
@@ -32,7 +31,7 @@ func (c *DangerController) DeletePKI() {
 		flash.Error("%s", err.Error())
 	} else {
 		flash.Success(c.T("Success! The \"%s\" has been deleted"), name)
-		models.WriteAuditLog(c.Userinfo.Id, c.Userinfo.Login, "pki.delete", name, "", c.Ctx.Input.IP())
+		c.audit("pki.delete", name)
 	}
 	c.redirectWithFlash(flash, c.URLFor("DangerController.Get"))
 }

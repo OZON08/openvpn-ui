@@ -239,6 +239,10 @@ class Stack:
         self.check('login is locked after five failures', statuses == [200] * 4 + [429] * 2, statuses)
         self.check('other logins are not locked', Browser('admin').url.endswith('/'))
         self.check('audit log shows the lock', b'login.locked' in self.admin.open('/auditlog'))
+        guest.open('/login')
+        guest.open('/login', {'login': 'admin', 'password': PASSWORD})
+        self.check('audit log has no forged address',
+                   guest.url.endswith('/') and b'192.0.2.' not in self.admin.open('/auditlog'), guest.url)
 
     def check_access(self):
         for name in ('alice', 'bob', 'bob2'):
