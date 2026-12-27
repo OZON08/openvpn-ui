@@ -458,7 +458,7 @@ info:
   description: REST API allows you to control and monitor your OpenVPN server
   version: 1.0.0.0-dev
   contact:
-    email: adam.walach@gmail.com
+    url: https://github.com/OZON08/openvpn-ui
 basePath: /api/v1
 securityDefinitions:
   MonitorToken:
@@ -810,7 +810,7 @@ Replace the entire file with:
         "description": "REST API allows you to control and monitor your OpenVPN server",
         "version": "1.0.0.0-dev",
         "contact": {
-            "email": "adam.walach@gmail.com"
+            "url": "https://github.com/OZON08/openvpn-ui"
         }
     },
     "basePath": "/api/v1",

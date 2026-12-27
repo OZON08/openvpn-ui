@@ -1,11 +1,11 @@
 # build.sh replaces the placeholder below with the Alpine image for the host architecture
 FROM DEFINE-YOUR-ARCH
 LABEL maintainer="OZON08 <65833863+OZON08@users.noreply.github.com>"
-LABEL version="0.9.7.2"
+LABEL version="0.9.8"
 WORKDIR /opt
 EXPOSE 8080/tcp
 
-RUN apk update \
+RUN apk upgrade --no-cache \
    && apk add --update-cache \
       bash \
       easy-rsa \

@@ -5,7 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.0.0-dev] - Unreleased
+## [0.9.8] - 2026-12-27
+
+### Upgrade notes
+
+Back up the whole directory first, including `server.conf` and `db`.
+
+- Update `openvpn` to `openvpn-server` v0.6.4 at the same time, and add `./run:/etc/openvpn/run` to both services.
+- Replace `./:/etc/openvpn` of `openvpn-ui` by the single mounts of the [example](docs/docker-compose.yml) and remove `docker.sock`. Both services need `restart: always`.
+- Keep UID and GID `61195` and GID `61194` free on the host.
+- Containers with `network_mode: service:openvpn` must be recreated together with `openvpn`, and restarted after each restart of it.
+- `openvpn-server` checks `server.conf` before it starts and refuses unknown settings and scripts in other places.
+- With InfluxDB, check the mount path before you recreate its container, see the [README](README.md).
+- Certificates that were renewed and then revoked, or revoked and then removed, with an earlier version may still be valid. Revoke them again.
 
 ### Security
 
@@ -19,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Fonts no longer load from Google** — each page sent the IP address of the user to Google.
 - **Password hash and passphrases no longer in the log** — the log held the hash of the admin password on every start, passphrases of new certificates and full configurations. Debug output is off with `RunMode = prod`.
 - **The web user has its own UID and GID 61195** — UID and GID 1000 often belong to the host user, who could read and change the PKI, including `ca.key`. `start.sh` takes over files of UID 1000 in the managed paths, so that host user loses access to them. `ca.key` now belongs to root with mode `0640`. The web process still has to read it, so its compromise remains a compromise of the CA.
+- **Alpine packages are updated when the image is built** — the base image held a `busybox` with known vulnerabilities, such as CVE-2026-124747.
 - **`docker.sock` removed** — access to it gives control over the host. Restart buttons now end the process and rely on `restart: always`. The web process could not reach the socket anyway, so these buttons and the TA key step had stopped working. The image has `openvpn` for the TA key, and no longer has `curl` and `jq`.
 - **The UI container mounts only the paths it manages** — it no longer sees `fw-rules.sh` and `.env`.
 - **Forged requests are rejected** — forms and API calls carry a token of the session, and the session cookie is `SameSite=Lax`. Scripts using the session API must send the token as `X-Xsrftoken`. The disconnect hook keeps its own token.
@@ -29,7 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Dependency security updates** — Go 1.27.5, `golang.org/x/net` v0.65.0, `golang.org/x/text` v0.45.0, `go.opentelemetry.io/otel` v1.48.0, `qrencode` v0.2.1, `google.golang.org/grpc` v1.85.0, `github.com/Azure/go-ntlmssp` v0.1.1 and `github.com/klauspost/compress` v1.20.3. `govulncheck` reports no vulnerabilities in called code.
 
 - **`start.sh` no longer reads its path from `conf/app.conf`** — the web user can change that file, and the script uses the path as root for `chgrp` and `chmod`. A compromised web process could have become root in the container. The path is now `/etc/openvpn`, or `OPENVPN_DIR` if set.
-- **`start.sh` limits group access in `/etc/openvpn`** — the web process could overwrite `fw-rules.sh`, `.env` and private keys. Group access now covers only `server.conf`, `config/`, `clients/`, `staticclients/` and `pki/`, and earlier group write is removed elsewhere. A host user with GID 1000 can now read the PKI, because the certificate scripts need it.
+- **`start.sh` limits group access in `/etc/openvpn`** — the web process could overwrite `fw-rules.sh`, `.env` and private keys. Group access now covers only `server.conf`, `config/`, `clients/`, `staticclients/` and `pki/`, and earlier group write is removed elsewhere.
 - **Configuration pages and the signal API need an administrator** — any logged-in user could edit `server.conf`, the settings and EasyRSA values, use the maintenance actions and send signals. The menu already hid these pages from other users.
 - **Signal API rejects other signals** — only `SIGUSR1`, `SIGUSR2` and `SIGTERM` are accepted. `SIGHUP` stopped OpenVPN once `server.conf` had mode `0600`.
 - **Stricter management settings** — a socket path must be absolute and clean, and TCP needs an IP address and port. Host names no longer open a port on all addresses.
@@ -50,7 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`build/build.sh` rejects armv5 and armv6** — the script stops with an error on these architectures. The armv6 path already failed before, because `arm32v5/golang` has no current image.
 - **`management` line comes from the settings** — `server.conf` now uses the stored management address and network.
 - **Wider settings migration** — stored TCP settings with port 2080 move to the socket, but only once the `run` directory exists.
-- **`start.sh` hands rendered files to `openvpn-ui`** — `server.conf`, `config/client.conf`, `config/easy-rsa.vars`, `pki/vars` and `clients/` now belong to UID 1000. Saving failed with `operation not permitted` when they belonged to root.
+- **`start.sh` hands rendered files to `openvpn-ui`** — `server.conf`, `config/client.conf`, `config/easy-rsa.vars`, `pki/vars` and `clients/` now belong to the web user. Saving failed with `operation not permitted` when they belonged to root.
 
 ### Fixed
 
@@ -74,6 +87,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- **Private email address in the API docs** — the contact is now the project page.
 - **`build/go.mod`, `build/go.sum`** — outdated copies that only filled a cache layer.
 
 ### Added

@@ -22,7 +22,7 @@ LABEL maintainer="OZON08 <65833863+OZON08@users.noreply.github.com>"
 
 WORKDIR /opt
 
-RUN apk update \
+RUN apk upgrade --no-cache \
     && apk add --update-cache \
        bash \
        easy-rsa \
