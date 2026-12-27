@@ -38,14 +38,14 @@ class DecideTest(unittest.TestCase):
 
 
     def test_release_without_image(self):
-        for found, by_bot, expected in (
-            ({GO}, True, 'rebuild'),  # the tests of a patch passed before its tag was pushed
-            (set(), True, 'rebuild'),
-            ({APK}, False, 'unpublished'),  # the tests of the release may have failed
-            (set(), False, 'unpublished'),
-        ):
-            with self.subTest(found=found, by_bot=by_bot):
-                self.assertEqual(decide(found, [], published=False, by_bot=by_bot), expected)
+        # Its tests may have failed, and nothing in git proves that they passed. So it is never rebuilt.
+        for found in ({APK}, {GO}, set()):
+            with self.subTest(found=found):
+                self.assertEqual(decide(found, ['go.mod'], published=False), 'unpublished')
+
+    def test_the_author_of_a_commit_is_no_proof(self):
+        with self.assertRaises(TypeError):
+            decide({APK}, [], published=False, by_bot=True)
 
 
 class VersionTest(unittest.TestCase):

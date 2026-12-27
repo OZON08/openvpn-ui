@@ -1,10 +1,9 @@
 """Decides what the nightly run does with the findings of ci/scan/scan.sh.
 
 Usage:
-  security.py decide REPORTS CHANGED VERSION AUTHOR
+  security.py decide REPORTS CHANGED VERSION
                                        print none, rebuild, patch, issue or unpublished; CHANGED lists the
-                                       files that changed on main since the release tag, VERSION and AUTHOR
-                                       are the version of this tag and the author of its commit
+                                       files that changed on main since the release tag VERSION
   security.py check OLD NEW            exit code 1 if the candidate NEW must not replace OLD
   security.py list REPORTS             print the findings as a Markdown list
   security.py go-version DOCKERFILE    print the Go version that builds the image
@@ -21,8 +20,6 @@ DEPENDENCIES = ('go.mod', 'go.sum', 'vendor/', 'Dockerfile.ci', 'build/Dockerfil
 # ... and may also hold changes that are not part of the image
 NOT_IN_IMAGE = ('.github/', 'ci/', 'dev/', 'docs/', 'tests/', '.gitignore', '.dockerignore', 'LICENSE')
 
-
-BOT = 'github-actions[bot]'  # author of the patch releases, see nightly.yml
 
 
 class Finding(NamedTuple):
@@ -72,10 +69,9 @@ def is_in_image(path):
     return not (path.startswith(NOT_IN_IMAGE) or ('/' not in path and path.endswith('.md')))
 
 
-def decide(found, changed, published=True, by_bot=False):
+def decide(found, changed, published=True):
     if not published:
-        # The tag of a patch release is pushed after its tests, so only its promotion is missing
-        return 'rebuild' if by_bot else 'unpublished'
+        return 'unpublished'  # its tests may have failed, so it must not be rebuilt
     if not found:
         return 'none'
     kinds = {finding.kind for finding in found}
@@ -108,8 +104,8 @@ def load(directory):
 
 def main(command, *args):
     if command == 'decide':
-        reports, (changed, released, author) = read(args[0]), args[1:]
-        print(decide(findings(reports), Path(changed).read_text().split(), version(reports) == released, author == BOT))
+        reports, (changed, released) = read(args[0]), args[1:]
+        print(decide(findings(reports), Path(changed).read_text().split(), version(reports) == released))
     elif command == 'check':
         old, new = map(load, args)
         print(f'{len(old)} findings before, {len(new)} in the candidate')
