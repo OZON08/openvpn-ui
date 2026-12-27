@@ -280,3 +280,25 @@ func TestSplitHostPort_ProtocolPrefix(t *testing.T) {
 		}
 	}
 }
+
+// The IPv6 address of the client line counts if there is no IPv4 address, even
+// without a route or with a client network in front of it.
+func TestParseStatusLog_IPv6Virtual(t *testing.T) {
+	clients, err := ParseStatusLog(testdata("v3-ipv6.log"))
+	if err != nil {
+		t.Fatalf("ParseStatusLog: %v", err)
+	}
+	got := map[string]string{}
+	for _, c := range clients {
+		got[c.CommonName] = c.VirtualIP
+	}
+	for name, want := range map[string]string{
+		"no-route":      "2001:db8:42::7",
+		"network-first": "2001:db8:42::8",
+		"dual-stack":    "10.0.70.2",
+	} {
+		if got[name] != want {
+			t.Errorf("%s: want %q, got %q", name, want, got[name])
+		}
+	}
+}

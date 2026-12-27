@@ -170,6 +170,9 @@ func parseV3ClientLine(line string) *StatusClient {
 	c := &StatusClient{CommonName: fields[1]}
 	c.RealIP, c.RealPort = splitHostPort(fields[2])
 	c.VirtualIP = fields[3]
+	if c.VirtualIP == "" {
+		c.VirtualIP = fields[4]
+	}
 	c.BytesReceived, _ = strconv.ParseInt(strings.TrimSpace(fields[5]), 10, 64)
 	c.BytesSent, _ = strconv.ParseInt(strings.TrimSpace(fields[6]), 10, 64)
 	if ts, err := strconv.ParseInt(strings.TrimSpace(fields[8]), 10, 64); err == nil && ts > 0 {
