@@ -86,16 +86,12 @@ One workflow covers both images, because the stack test needs the pair anyway.
 - Workflows declare their permissions, and the default of both repositories changes to read-only.
 - Actions stay pinned to commit SHAs.
 
-## To verify first
+## Verified on 2026-12-27
 
-These points are not proven yet. Each gets a short trial before the rest is built.
-
-1. The stack test works on a GitHub runner (`/dev/net/tun`, `NET_ADMIN`). If it does not, there is no
-   automatic publishing without a new decision.
-2. Promoting by digest keeps the SBOM and provenance.
-3. The Docker Hub token of `openvpn-ui` may push `openvpn-server`.
-4. GitHub disables schedules of public repositories after 60 days without activity. The run needs a
-   way to stay enabled, or a reminder.
+The stack test works on a GitHub runner, promotion by digest keeps SBOM and provenance, and the token
+of `openvpn-ui` may push `openvpn-server`. GitHub disables schedules after 60 days without activity,
+and no documented way avoids this without a commit. The run therefore commits the date of the last
+scan when `main` had no commit for 45 days.
 
 ## Order
 
