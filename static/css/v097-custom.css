@@ -374,8 +374,17 @@ body.login-page { background: var(--v097-bg) !important; }
   border-bottom-color: var(--v097-accent) !important;
 }
 
-/* ---------- Ace editor dark wrapper ---------- */
-.ace_editor { border-radius: var(--v097-radius-sm) !important; }
+/* ---------- Ace editor, the colors of its themes are too pale ---------- */
+.ace_editor {
+  background: var(--v097-surface) !important; color: var(--v097-text) !important;
+  border: 1px solid var(--v097-border); border-radius: var(--v097-radius-sm) !important;
+}
+.ace_editor .ace_comment { color: var(--v097-text-mute) !important; }
+.ace_editor .ace_keyword, .ace_editor .ace_meta { color: var(--v097-warning-text) !important; }
+.ace_editor .ace_constant { color: var(--v097-success-text) !important; }
+.ace_editor .ace_string { color: var(--v097-info-text) !important; }
+.ace_editor .ace_storage, .ace_editor .ace_support { color: var(--v097-danger-text) !important; }
+.ace_editor .ace_invalid { color: #fff !important; background: var(--v097-danger) !important; }
 
 /* ---------- Utility ---------- */
 pre, code { background: var(--v097-surface-2) !important; color: var(--v097-text) !important; border-radius: var(--v097-radius-sm); border: 1px solid var(--v097-border-soft); }

@@ -155,8 +155,9 @@
               <div class="card-body">
               
                 <div class="form-group">
-                  <label for="name">.easy-rsa/pki/vars</label>
-                  <textarea type="text" class="form-control my-textarea" name="ServerConfig" 
+                  <label for="ServerConfig">.easy-rsa/pki/vars</label>
+                  <textarea type="text" class="form-control my-textarea" name="ServerConfig" data-editor-height="600px" readonly
+                    aria-label="{{t $.Lang "EasyRSA vars"}}{{t $.Lang ", press Enter to open the text and Escape to leave it"}}"
                    id="ServerConfig"  spellcheck="false" rows="15">{{ .EasyRSAConf }}</textarea>
                   <span id="helpBlock" class="text-muted">{{t $.Lang "This is EasyRSA VARS file."}}
                   </span>
@@ -176,12 +177,3 @@
 
 <!-- /.card -->
 {{end}}
-
-<script>
-  // Check if "themeEditor" is set in localStorage
-  if (localStorage.getItem("theme") === "dark") {
-    createEditor("EasyRSAConfig", "600px", "clouds_midnight", "ovpn", true);
-  } else {
-    createEditor("EasyRSAConfig", "600px", "clouds", "ovpn", true);
-  }
-</script>

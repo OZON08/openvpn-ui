@@ -410,7 +410,8 @@
                         <span class="text-muted">{{t $.Lang "Best practice is update Server configuration with Configuration template."}}</span><br>
                       </div>
                     </div>
-                    <br><textarea type="text" class="form-control my-textarea" name="ServerConfig" id="ServerConfig" spellcheck="false" rows="15">{{ .ServerConfig }}</textarea>
+                    <br><textarea type="text" class="form-control my-textarea" name="ServerConfig" id="ServerConfig" data-editor-height="550px"
+                    aria-label="{{t $.Lang "Server configuration"}}{{t $.Lang ", press Enter to open the text and Escape to leave it"}}" spellcheck="false" rows="15">{{ .ServerConfig }}</textarea>
                 </div>
                 
                 {{ .xsrfdata }}
@@ -452,12 +453,5 @@
   }
   funcModeSelect.addEventListener('change', checkFuncMode);
 
-window.addEventListener('load', () => {
-  checkFuncMode();
-  if (localStorage.getItem("theme") === "dark") {
-    createEditor("ServerConfig", "550px", "clouds_midnight", "ovpn", false);
-  } else {
-    createEditor("ServerConfig", "550px", "clouds", "ovpn", false);
-  }
-});
+checkFuncMode();
 </script>

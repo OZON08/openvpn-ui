@@ -148,3 +148,33 @@ func TestIsVerifiedEmail(t *testing.T) {
 		t.Error("only an address that Google confirms as verified may log in")
 	}
 }
+
+var (
+	editorArea   = regexp.MustCompile(`(?is)<textarea\b[^>]*\bmy-textarea\b[^>]*>`)
+	inlineScript = regexp.MustCompile(`(?is)<script>.*?</script>`)
+)
+
+// custom.js starts the editors. The footer loads it after the page, so a script in the page cannot.
+func TestEditorsStartAfterTheirScript(t *testing.T) {
+	for file, readonly := range map[string]bool{"logs.html": true, "easyrsavar.html": true, "ovclient.html": true, "ovconfig.html": false} {
+		raw, err := os.ReadFile(filepath.Join("..", "views", file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		areas := editorArea.FindAllString(string(raw), -1)
+		if len(areas) != 1 {
+			t.Fatalf("%s: found %d editors, want 1", file, len(areas))
+		}
+		if !strings.Contains(areas[0], "data-editor-height=") {
+			t.Errorf("%s: custom.js does not start the editor", file)
+		}
+		if strings.Contains(areas[0], " readonly") != readonly {
+			t.Errorf("%s: readonly must be %t", file, readonly)
+		}
+		for _, script := range inlineScript.FindAllString(string(raw), -1) {
+			if strings.Contains(script, "createEditor") {
+				t.Errorf("%s calls createEditor before custom.js is loaded", file)
+			}
+		}
+	}
+}
