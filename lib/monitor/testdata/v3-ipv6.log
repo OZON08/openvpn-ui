@@ -1,0 +1,7 @@
+TITLE,OpenVPN 2.6
+TIME,2026-11-01 10:00:00,1793523600
+HEADER,CLIENT_LIST,Common Name,Real Address,Virtual Address,Virtual IPv6 Address,Bytes Received,Bytes Sent,Connected Since,Connected Since (time_t),Username,Client ID,Peer ID,Data Channel Cipher
+CLIENT_LIST,ipv6-only,2001:db8::10:50001,,2001:db8:42::7,100,200,2026-11-01 09:00:00,1793520000,ipv6-only,1,0,AES-256-GCM
+HEADER,ROUTING_TABLE,Virtual Address,Common Name,Real Address,Last Ref,Last Ref (time_t)
+ROUTING_TABLE,2001:db8:42::7,ipv6-only,2001:db8::10:50001,2026-11-01 09:59:00,1793523540
+END

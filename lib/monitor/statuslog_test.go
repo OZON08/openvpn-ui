@@ -143,6 +143,19 @@ func TestParseStatusLog_V3(t *testing.T) {
 	}
 }
 
+func TestParseStatusLog_V3IPv6Only(t *testing.T) {
+	clients, err := ParseStatusLog(testdata("v3-ipv6.log"))
+	if err != nil {
+		t.Fatalf("ParseStatusLog: %v", err)
+	}
+	if len(clients) != 1 {
+		t.Fatalf("expected 1 client, got %d: %+v", len(clients), clients)
+	}
+	if got := clients[0].VirtualIP; got != "2001:db8:42::7" {
+		t.Fatalf("VirtualIP: want %q, got %q", "2001:db8:42::7", got)
+	}
+}
+
 // ---------------------------------------------------------------------------
 // ParseStatusLog — IPv6 real address
 // ---------------------------------------------------------------------------
