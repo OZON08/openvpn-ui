@@ -1,0 +1,200 @@
+name: Build, test and promote an image
+
+# Builds a candidate, tests exactly this image and then points the release tags to it.
+# Only the jobs build and promote get the Docker Hub token.
+on:
+  workflow_call:
+    inputs:
+      image:
+        description: openvpn-ui or openvpn-server
+        type: string
+        required: true
+      ref:
+        description: Commit or tag of the repository of the image
+        type: string
+        required: true
+      version:
+        description: Version without v, for example 0.9.8
+        type: string
+        required: true
+      publish:
+        description: Point the release tags to the image after the tests
+        type: boolean
+        required: true
+      bundle:
+        description: Artifact with a commit on top of ref that is not pushed yet
+        type: string
+        default: ""
+    secrets:
+      DOCKERHUB_USERNAME:
+        required: true
+      DOCKERHUB_TOKEN:
+        required: true
+    outputs:
+      digest:
+        value: ${{ jobs.build.outputs.digest }}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ inputs.image }}
+  cancel-in-progress: false
+
+env:
+  REPOSITORY: ozon08/${{ inputs.image }}
+
+# Sets pipefail, so that a failure in front of tee stops the job
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: OZON08/${{ inputs.image }}
+          ref: ${{ inputs.ref }}
+          fetch-depth: ${{ inputs.bundle == '' && 1 || 0 }}
+
+      - name: Download the commit of the patch release
+        if: inputs.bundle != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.bundle }}
+          path: ${{ runner.temp }}/bundle
+
+      - name: Checkout the commit of the patch release
+        if: inputs.bundle != ''
+        run: |
+          git fetch "$RUNNER_TEMP/bundle/release.bundle" HEAD
+          git checkout --detach FETCH_HEAD
+
+      - name: Describe the build
+        id: source
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          {
+            echo "version=${VERSION#v}"
+            echo "revision=$(git rev-parse HEAD)"
+            echo "created=$(date -u +%FT%TZ)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # Without cache, because a cached layer would keep the old Alpine packages
+      - name: Build and push the candidate
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ inputs.image == 'openvpn-ui' && './Dockerfile.ci' || './Dockerfile' }}
+          platforms: linux/amd64,linux/arm64,linux/arm/v7
+          pull: true
+          no-cache: true
+          push: true
+          sbom: true
+          provenance: mode=max
+          tags: ozon08/${{ inputs.image }}:candidate
+          labels: |
+            org.opencontainers.image.source=https://github.com/OZON08/${{ inputs.image }}
+            org.opencontainers.image.version=${{ steps.source.outputs.version }}
+            org.opencontainers.image.revision=${{ steps.source.outputs.revision }}
+            org.opencontainers.image.created=${{ steps.source.outputs.created }}
+
+  scan:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DIGEST: ${{ needs.build.outputs.digest }}
+    steps:
+      - name: Checkout the scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Scan the published image and the candidate
+        run: |
+          ci/scan/scan.sh "$REPOSITORY:latest" "$RUNNER_TEMP/old"
+          ci/scan/scan.sh "$REPOSITORY@$DIGEST" "$RUNNER_TEMP/new"
+          python3 ci/security.py list "$RUNNER_TEMP/new" | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 ci/security.py check "$RUNNER_TEMP/old" "$RUNNER_TEMP/new"
+
+  stack:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CANDIDATE: ozon08/${{ inputs.image }}@${{ needs.build.outputs.digest }}
+    steps:
+      - name: Checkout the scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Find the release of openvpn-server
+        id: server
+        run: echo "tag=v$(ci/latest-version.sh openvpn-server)" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout openvpn-server for its default files and tests
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: OZON08/openvpn-server
+          ref: ${{ inputs.image == 'openvpn-server' && inputs.ref || steps.server.outputs.tag }}
+          path: openvpn-server
+
+      - name: Test the server image
+        if: inputs.image == 'openvpn-server'
+        run: openvpn-server/tests/run.sh "$CANDIDATE"
+
+      - name: Connect VPN clients to both images
+        env:
+          UI_IMAGE: ${{ inputs.image == 'openvpn-ui' && format('ozon08/openvpn-ui@{0}', needs.build.outputs.digest) || 'ozon08/openvpn-ui:latest' }}
+          SERVER_IMAGE: ${{ inputs.image == 'openvpn-server' && format('ozon08/openvpn-server@{0}', needs.build.outputs.digest) || 'ozon08/openvpn-server:latest' }}
+        run: python3 tests/stack/stack.py "$RUNNER_TEMP/stack" openvpn-server
+
+  arm:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CANDIDATE: ozon08/${{ inputs.image }}@${{ needs.build.outputs.digest }}
+    steps:
+      - name: Checkout the scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - name: Start the ARM images
+        env:
+          IMAGE: ${{ inputs.image }}
+        run: |
+          tests/arm.sh "$IMAGE" "$CANDIDATE" linux/arm64
+          tests/arm.sh "$IMAGE" "$CANDIDATE" linux/arm/v7
+
+  promote:
+    needs: [build, scan, stack, arm]
+    if: inputs.publish
+    uses: ./.github/workflows/promote.yml
+    with:
+      image: ${{ inputs.image }}
+      version: ${{ inputs.version }}
+      digest: ${{ needs.build.outputs.digest }}
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}

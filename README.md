@@ -83,7 +83,7 @@ A container with `network_mode: service:openvpn` loses its network when `openvpn
 ```yaml
     openvpn-ui:
        container_name: openvpn-ui
-       image: OZON08/openvpn-ui:latest
+       image: ozon08/openvpn-ui:0.9
        environment:
            - OPENVPN_ADMIN_USERNAME={{ ovpnui_user }}
            - OPENVPN_ADMIN_PASSWORD={{ ovpnui_password }}
@@ -113,7 +113,7 @@ version: "3.5"
 services:
     openvpn:
        container_name: openvpn
-       image: OZON08/openvpn-server:latest
+       image: ozon08/openvpn-server:0.6
        ports: 
           - "1194:1194/udp"
        environment:
@@ -139,7 +139,7 @@ services:
 
     openvpn-ui:
        container_name: openvpn-ui
-       image: OZON08/openvpn-ui:latest
+       image: ozon08/openvpn-ui:0.9
        environment:
            - OPENVPN_ADMIN_USERNAME=admin
            - OPENVPN_ADMIN_PASSWORD=gagaZush
@@ -220,7 +220,7 @@ iptables -A FORWARD -d 10.0.70.77 -s 10.0.70.88 -j DROP
 Images have an SBOM in SPDX format and a provenance record attached. Show the package list with:
 
 ```shell
-docker buildx imagetools inspect ozon08/openvpn-ui:latest --format '{{ json .SBOM }}'
+docker buildx imagetools inspect ozon08/openvpn-ui:0.9 --format '{{ json .SBOM }}'
 ```
 
 #### Run this image using the Dockerfile
@@ -241,7 +241,7 @@ docker run \
 -e OPENVPN_ADMIN_USERNAME='admin' \
 -e OPENVPN_ADMIN_PASSWORD='gagaZush' \
 -p 8080:8080/tcp \
-OZON08/openvpn-ui:latest
+ozon08/openvpn-ui:0.9
 ```
 
 Run the OpenVPN Server image:
@@ -263,7 +263,7 @@ docker run  --interactive --tty --rm \
   -v ./fw-rules.sh:/opt/app/fw-rules.sh \
   -v ./server.conf:/etc/openvpn/server.conf \
   -v ./run:/etc/openvpn/run \
-  --device /dev/net/tun --sysctl net.ipv4.ip_forward=1 OZON08/openvpn-server:latest
+  --device /dev/net/tun --sysctl net.ipv4.ip_forward=1 ozon08/openvpn-server:0.6
 ```
   </details>
 
@@ -388,6 +388,32 @@ unset OPENVPN_ADMIN_PASSWORD
   </details>
 
 
+### Image tags and security updates
+
+| Tag | Moves to | Use it for |
+|---|---|---|
+| `0.9` | every 0.9 release and security fix | servers, recommended |
+| `0.9.8` | rebuilds of this version with updated Alpine packages | staying on one version. It never gets fixes in Go code, they are released as `0.9.8.1` |
+| `0.9.8-20261227` | nothing, it is fixed | going back to an earlier image |
+| `latest` | every release and security fix | trying it out |
+| `dev` | every change on `main`, amd64 only | testing |
+
+A nightly run scans the released images of `openvpn-ui` and `openvpn-server`. If a fix for a known vulnerability is available, it builds a new image, tests it with real VPN clients and only then moves the tags:
+
+```mermaid
+flowchart LR
+  A[Scan at night] -->|Alpine package| B[Rebuild the release]
+  A -->|Go module, update merged| C[Patch release]
+  B --> D[Tests on the candidate]
+  C --> D
+  D -->|pass| E[Move the tags]
+  D -->|fail| F[Issue, tags stay]
+```
+
+Your server does not update itself. Get the new images with `docker compose pull`, then recreate the containers. To go back, set a fixed tag in your Compose file.
+
+For maintainers: the run is [nightly.yml](.github/workflows/nightly.yml). It moves tags only while the repository variable `NIGHTLY_PUBLISH` is `true`, and reports problems in an issue with the label `security-rebuild`. If a new version of `openvpn-ui` needs a new `openvpn-server`, release the server first, because the tests use its released image.
+
 ### Upgrade to new Version
 During the installtion or upgrade process OpenVPN-UI by itself does not do any changes to your OpenVPN server configuration or PKI infrastructure. However it is recommended to perform backup of your `PKI infrastructure`, `server.conf`, `client.conf` and `data.db` before following with upgrade steps.
 
@@ -421,19 +447,19 @@ To upgrade OpenVPN-UI to the latest version, you have to save old container imag
 ##### Preparation
 1. Check which OpenVPN-UI version image is currently used:
 ```shell
-docker inspect --format='{{json .Config.Labels}}' OZON08/openvpn-ui:latest
+docker inspect --format='{{json .Config.Labels}}' ozon08/openvpn-ui:0.9
 {"maintainer":"Mr.Philipp <d3vilh@github.com>","version":"0.5"}
 ```
 > **Note**: Old container versions (below ver 0.5) does not have "version" tag.
 
 2. Tag current container image with backup tag:
 ```shell
-docker tag OZON08/openvpn-ui:latest local/openvpn-ui:backup
+docker tag ozon08/openvpn-ui:0.9 local/openvpn-ui:backup
 ```
 3. Make sure your docker-compose.yml file is up to date with **desired new version** of image. Our assumption that desired is the `latest` version:
 ```shell
 admin@aws3:~/openvpn $ cat docker-compose.yml | grep image
-       image: OZON08/openvpn-ui:latest
+       image: ozon08/openvpn-ui:0.9
 admin@aws3:~/openvpn $
 ```
 During the next container start, docker will use image tag from this file to deploy new container.
@@ -441,11 +467,11 @@ During the next container start, docker will use image tag from this file to dep
 ##### Upgrade Steps
 1. Pull new image to your host. Old image will be replaced:
 ```shell
-docker pull OZON08/openvpn-ui:latest
+docker pull ozon08/openvpn-ui:0.9
 ```
 2. Confirm new image is pulled with desired version:
 ```shell
-docker inspect --format='{{json .Config.Labels}}' OZON08/openvpn-ui:latest
+docker inspect --format='{{json .Config.Labels}}' ozon08/openvpn-ui:0.9
 {"maintainer":"Mr.Philipp <d3vilh@github.com>","version":"0.9.4"}
 ```
 3. Stop and remove old container:
@@ -563,15 +589,15 @@ docker rm openvpn-ui --force
 ```
 2. Remove updated openvpn-ui image:
 ```shell
-docker image rm OZON08/openvpn-ui:latest
+docker image rm ozon08/openvpn-ui:0.9
 ```
 3. Restore old openvpn-ui image:
 ```shell
-docker tag local/openvpn-ui:backup OZON08/openvpn-ui:latest
+docker tag local/openvpn-ui:backup ozon08/openvpn-ui:0.9
 ```
 4. Confirm you have old image version:
 ```shell
-docker inspect --format='{{json .Config.Labels}}' OZON08/openvpn-ui:latest
+docker inspect --format='{{json .Config.Labels}}' ozon08/openvpn-ui:0.9
 {"maintainer":"Mr.Philipp <d3vilh@github.com>","version":"0.5"}
 ```
 
@@ -965,7 +991,7 @@ Example docker-compose snippet adding the monitor env vars:
 
 ```yaml
     openvpn-ui:
-      image: ozon08/openvpn-ui:latest
+      image: ozon08/openvpn-ui:0.9
       environment:
         - OPENVPN_ADMIN_USERNAME=admin
         - OPENVPN_ADMIN_PASSWORD=changeme

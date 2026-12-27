@@ -1,0 +1,70 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test -race ./...
+
+      - name: Test the release scripts
+        run: python3 -m unittest discover ci
+
+  vuln:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Look for known vulnerabilities in called code
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+  stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      UI_IMAGE: openvpn-ui:test
+      SERVER_IMAGE: ozon08/openvpn-server:latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Checkout openvpn-server for its default files
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: OZON08/openvpn-server
+          path: openvpn-server
+
+      - name: Build the image
+        run: docker build -f Dockerfile.ci -t "$UI_IMAGE" .
+
+      - name: Connect VPN clients to both images
+        run: python3 tests/stack/stack.py "$RUNNER_TEMP/stack" openvpn-server

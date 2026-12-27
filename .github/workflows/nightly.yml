@@ -1,0 +1,226 @@
+name: Nightly security run
+
+# Scans the published images of openvpn-ui and openvpn-server and rebuilds them if a fix is available.
+# Release tags only move on main while the repository variable NIGHTLY_PUBLISH is true.
+on:
+  schedule:
+    - cron: "17 1 * * *"
+  workflow_dispatch:
+    inputs:
+      force_rebuild:
+        description: Rebuild and test both images even without findings
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  decide:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      ui_action: ${{ steps.decide.outputs.ui_action }}
+      ui_version: ${{ steps.decide.outputs.ui_version }}
+      server_action: ${{ steps.decide.outputs.server_action }}
+      server_version: ${{ steps.decide.outputs.server_version }}
+      publish: ${{ steps.publish.outputs.publish }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Check whether publishing is on
+        id: publish
+        run: echo "publish=${{ vars.NIGHTLY_PUBLISH == 'true' && github.ref == 'refs/heads/main' }}" >> "$GITHUB_OUTPUT"
+
+      - name: Scan the published images
+        id: decide
+        env:
+          REPORTS: ${{ runner.temp }}/reports
+          FORCE: ${{ inputs.force_rebuild }}
+        run: ci/nightly.sh | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the reports
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports
+          path: |
+            ${{ runner.temp }}/reports/findings.md
+            ${{ runner.temp }}/reports/*-scan/
+
+  server:
+    needs: decide
+    if: needs.decide.outputs.server_action == 'rebuild'
+    uses: ./.github/workflows/publish.yml
+    with:
+      image: openvpn-server
+      ref: v${{ needs.decide.outputs.server_version }}
+      version: ${{ needs.decide.outputs.server_version }}
+      publish: ${{ needs.decide.outputs.publish == 'true' }}
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  ui:
+    needs: decide
+    if: needs.decide.outputs.ui_action == 'rebuild'
+    uses: ./.github/workflows/publish.yml
+    with:
+      image: openvpn-ui
+      ref: v${{ needs.decide.outputs.ui_version }}
+      version: ${{ needs.decide.outputs.ui_version }}
+      publish: ${{ needs.decide.outputs.publish == 'true' }}
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  # Patch release of openvpn-ui: the commit gets a tag after the image passed the tests. It never goes
+  # to main, which only changes by pull requests.
+  patch-commit:
+    needs: decide
+    if: needs.decide.outputs.ui_action == 'patch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.commit.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Download the reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: reports
+          path: ${{ runner.temp }}/reports
+
+      - name: Create the release commit
+        id: commit
+        env:
+          RELEASED: ${{ needs.decide.outputs.ui_version }}
+        run: |
+          VERSION=$(python3 ci/release.py "$RELEASED" "$(date -u +%F)" "$RUNNER_TEMP/reports/openvpn-ui-scan")
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qam "chore: release v$VERSION" -m "Dependency updates that fix known vulnerabilities."
+          git show --stat
+          git bundle create "$RUNNER_TEMP/release.bundle" "$GITHUB_SHA..HEAD"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the commit
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-bundle
+          path: ${{ runner.temp }}/release.bundle
+
+  patch-image:
+    needs: patch-commit
+    uses: ./.github/workflows/publish.yml
+    with:
+      image: openvpn-ui
+      ref: ${{ github.sha }}
+      version: ${{ needs.patch-commit.outputs.version }}
+      publish: false
+      bundle: release-bundle
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  patch-tag:
+    needs: [decide, patch-commit, patch-image]
+    if: needs.decide.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.patch-commit.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Download the commit
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-bundle
+          path: ${{ runner.temp }}
+
+      - name: Push the tag
+        run: |
+          git fetch "$RUNNER_TEMP/release.bundle" HEAD
+          git push origin "FETCH_HEAD:refs/tags/v$VERSION"
+
+  patch-promote:
+    needs: [patch-commit, patch-image, patch-tag]
+    uses: ./.github/workflows/promote.yml
+    with:
+      image: openvpn-ui
+      version: ${{ needs.patch-commit.outputs.version }}
+      digest: ${{ needs.patch-image.outputs.digest }}
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  patch-release:
+    needs: [patch-commit, patch-promote]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.patch-commit.outputs.version }}
+    steps:
+      - name: Create the GitHub release
+        run: |
+          gh release create "v$VERSION" --verify-tag --latest --title "v$VERSION" --notes \
+            "Dependency updates that fix known vulnerabilities, see the [changelog](https://github.com/$GH_REPO/blob/v$VERSION/CHANGELOG.md)."
+
+  report:
+    needs: [decide, server, ui, patch-commit, patch-image, patch-tag, patch-promote, patch-release]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      RESULTS: ${{ toJSON(needs.*.result) }}
+      ACTIONS: ${{ needs.decide.outputs.ui_action }} ${{ needs.decide.outputs.server_action }}
+      PUBLISH: ${{ needs.decide.outputs.publish }}
+    steps:
+      - name: Checkout the scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Find the age of the last commit
+        run: echo "QUIET_DAYS=$(( ($(date +%s) - $(git log -1 --format=%ct)) / 86400 ))" >> "$GITHUB_ENV"
+
+      - name: Download the reports
+        if: needs.decide.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: reports
+          path: reports
+
+      - name: Update the issue
+        run: |
+          python3 ci/reasons.py reports/findings.md > body.md
+          cat body.md >> "$GITHUB_STEP_SUMMARY"
+          ci/report.sh body.md

@@ -1,0 +1,312 @@
+"""Stack test: runs both images together and connects real VPN clients.
+
+Usage: UI_IMAGE=... SERVER_IMAGE=... python3 stack.py WORKDIR SERVER_REPO
+WORKDIR is emptied. SERVER_REPO is a checkout of openvpn-server, used for its default files.
+"""
+import http.cookiejar
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from html.parser import HTMLParser
+from pathlib import Path
+
+NETWORK = 'stacktest'
+SERVER, UI, CLIENT = 'stacktest-openvpn', 'stacktest-ui', 'stacktest-client'
+URL = 'http://127.0.0.1:18080'
+PASSWORD = 'Stack-Test-Passw0rd'  # only used by the containers of this test
+CONNECTED = 'Initialization Sequence Completed'
+PAGES = ('/certificates', '/profile', '/settings', '/ov/config', '/ov/clientconfig', '/easyrsa/config', '/dangerzone',
+         '/monitor', '/auditlog', '/logs', '/api-docs', '/api/docs/index.html')
+
+
+def docker(*args, check=False):
+    result = subprocess.run(('docker', *args), capture_output=True, text=True, timeout=300)
+    if check and result.returncode:
+        raise RuntimeError(f'docker {args[0]}: {result.stderr}')
+    return result
+
+
+def logs(name, *options):
+    result = docker('logs', *options, name)
+    return result.stdout + result.stderr
+
+
+def wait(condition, seconds):
+    end = time.time() + seconds
+    while time.time() < end:
+        if condition():
+            return True
+        time.sleep(1)
+    return False
+
+
+def alerts(body):
+    return re.findall(rb'alert-\w+', body)
+
+
+class Forms(HTMLParser):
+    """Collects the forms of a page with the values a browser would send."""
+
+    def __init__(self, page):
+        super().__init__()
+        self.forms, self.form, self.select, self.textarea = [], None, None, None
+        self.feed(page.decode())
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        name = attrs.get('name')
+        if tag == 'form':
+            self.form = {}
+            self.forms.append(self.form)
+        if self.form is None:
+            return
+        if tag == 'input' and name and (attrs.get('type') not in ('checkbox', 'radio') or 'checked' in attrs):
+            self.form[name] = attrs.get('value') or ''
+        elif tag == 'select':
+            self.select = name
+        elif tag == 'option' and self.select and ('selected' in attrs or self.select not in self.form):
+            self.form[self.select] = attrs.get('value') or ''
+        elif tag == 'textarea' and name:
+            self.textarea = name
+            self.form[name] = ''
+
+    def handle_endtag(self, tag):
+        if tag in ('form', 'select', 'textarea'):
+            setattr(self, tag, None)
+
+    def handle_data(self, data):
+        if self.form is not None and self.textarea:
+            self.form[self.textarea] += data
+
+    def having(self, field):
+        return next(form for form in self.forms if field in form)
+
+
+class Browser:
+    """A session in the UI. Sends the token of the last page with every POST."""
+
+    def __init__(self, user=None):
+        self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        self.token = self.url = ''
+        self.status = 0
+        if user:
+            self.open('/login')
+            self.open('/login', {'login': user, 'password': PASSWORD})
+
+    def open(self, path, data=None):
+        if data is not None:
+            data = urllib.parse.urlencode({**data, '_xsrf': self.token}).encode()
+        try:
+            response = self.opener.open(URL + urllib.parse.quote(path, safe='/?=&%'), data, timeout=120)
+        except urllib.error.HTTPError as error:
+            response = error
+        body = response.read()
+        self.status, self.url = response.status, response.geturl()
+        token = re.search(rb'name="_xsrf" value="([0-9a-f]+)"', body)
+        if token:
+            self.token = token[1].decode()
+        return body
+
+
+class Stack:
+    def __init__(self, work, server_repo):
+        self.work, self.repo = Path(work).resolve(), Path(server_repo).resolve()
+        self.ui_image, self.server_image = os.environ['UI_IMAGE'], os.environ['SERVER_IMAGE']
+        self.failed = 0
+        self.admin = None
+
+    def check(self, name, passed, info=''):
+        print(f'PASS {name}' if passed else f'FAIL {name}  [{str(info)[:300]}]', flush=True)
+        self.failed += not passed
+
+    # --- containers ---
+
+    def cleanup(self):
+        docker('rm', '-f', SERVER, UI, CLIENT)
+        docker('network', 'rm', NETWORK)
+        if self.work.is_dir():  # the files belong to the users of the containers
+            docker('run', '--rm', '-v', f'{self.work}:/work', '--entrypoint', 'find', self.ui_image,
+                   '/work', '-mindepth', '1', '-delete')
+
+    def prepare(self):
+        for name in ('pki', 'clients', 'config', 'staticclients', 'log', 'run', 'db', 'profiles'):
+            (self.work / name).mkdir(parents=True, exist_ok=True)
+        shutil.copy(self.repo / 'server.conf', self.work)
+        shutil.copy(self.repo / 'config/client.conf', self.work / 'config')
+        variables = (self.repo / 'config/easy-rsa.vars').read_text()
+        (self.work / 'config/easy-rsa.vars').write_text(variables.replace('4096', '2048'))  # faster DH parameters
+        (self.work / 'fw-rules.sh').touch()
+        docker('network', 'create', NETWORK, check=True)
+
+    def mounts(self, *extra):
+        shared = [(name, f'/etc/openvpn/{name}')
+                  for name in ('pki', 'clients', 'config', 'staticclients', 'server.conf', 'run')]
+        return [arg for source, target in (*shared, *extra) for arg in ('-v', f'{self.work}/{source}:{target}')]
+
+    def server_ready(self):
+        return docker('exec', SERVER, 'sh', '-c',
+                      'test -S /etc/openvpn/run/mi.sock && pgrep openvpn').returncode == 0
+
+    @staticmethod
+    def ui_ready():
+        try:
+            return urllib.request.urlopen(URL + '/login', timeout=3).status == 200
+        except OSError:
+            return False
+
+    def start(self):
+        docker('run', '-d', '--name', SERVER, '--network', NETWORK, '--restart', 'always',
+               '--cap-add', 'NET_ADMIN', '--device', '/dev/net/tun', '--sysctl', 'net.ipv4.ip_forward=1',
+               '-e', 'TRUST_SUB=10.0.70.0/24', '-e', 'GUEST_SUB=10.0.71.0/24', '-e', 'HOME_SUB=192.168.88.0/24',
+               *self.mounts(('log', '/var/log/openvpn'), ('fw-rules.sh', '/opt/app/fw-rules.sh:ro')),
+               self.server_image, check=True)
+        self.check('server starts with a new PKI', wait(self.server_ready, 240), logs(SERVER, '--tail', '15'))
+        docker('run', '-d', '--name', UI, '--network', NETWORK, '--restart', 'always', '-p', '127.0.0.1:18080:8080',
+               '-e', 'OPENVPN_ADMIN_USERNAME=admin', '-e', f'OPENVPN_ADMIN_PASSWORD={PASSWORD}',
+               *self.mounts(('log', '/etc/openvpn/log:ro'), ('log', '/var/log/openvpn:ro'),
+                            ('db', '/opt/openvpn-ui/db'), ('pki', '/usr/share/easy-rsa/pki')),
+               self.ui_image, check=True)
+        self.check('UI answers', wait(self.ui_ready, 40), logs(UI, '--tail', '15'))
+
+    def connects(self, profile):
+        """Starts a VPN client and returns whether it connects, and the end of its log."""
+        docker('rm', '-f', CLIENT)
+        docker('run', '-d', '--name', CLIENT, '--network', NETWORK, '--cap-add', 'NET_ADMIN',
+               '--device', '/dev/net/tun', '-v', f'{profile}:/client.ovpn:ro', '--entrypoint', 'openvpn',
+               self.server_image, '--config', '/client.ovpn', '--connect-retry-max', '2', '--connect-timeout', '8',
+               check=True)
+        connected = wait(lambda: CONNECTED in logs(CLIENT), 20)
+        log = logs(CLIENT)[-600:]
+        docker('rm', '-f', CLIENT)
+        return connected, log
+
+    # --- actions in the UI ---
+
+    def create_certificate(self, name):
+        form = Forms(self.admin.open('/certificates')).having('Name')
+        form.update(Name=name, staticip='', passphrase='', TFAName=name, TFAIssuer='Test')
+        return self.admin.open('/certificates', form)
+
+    def certificate_action(self, action, name):
+        page = self.admin.open('/certificates').decode()
+        path = re.search(rf'action="(/certificates/{action}/{name}/[^"]+)"', page)
+        return self.admin.open(path[1], {}) if path else b'no form'
+
+    def profile(self, name, browser=None):
+        body = (browser or self.admin).open(f'/certificates/{name}').decode(errors='replace')
+        path = self.work / 'profiles' / f'{name}.ovpn'
+        path.write_text(re.sub(r'(?m)^remote .*', f'remote {SERVER} 1194', body))
+        return path
+
+    def create_user(self, name):
+        self.admin.open('/profile/create', dict(NewLogin=name, NewName=name, NewEmail=f'{name}@example.org',
+                                                NewPassword=PASSWORD, NewRepassword=PASSWORD))
+        return self.user_id(name)
+
+    def user_id(self, name):
+        found = re.search(rf'/profile/edit/(\d+)"(?:(?!/profile/edit/).)*?{name}@example\.org',
+                          self.admin.open('/profile').decode(), re.S)
+        return found and found[1]
+
+    # --- checks ---
+
+    def check_pages(self):
+        self.admin = Browser('admin')
+        self.check('admin logs in', self.admin.url.endswith('/'), self.admin.url)
+        self.check('start page shows the OpenVPN version', re.search(rb'OpenVPN 2\.\d', self.admin.open('/')))
+        for path in PAGES:
+            body = self.admin.open(path)
+            self.check(f'page {path}', self.admin.status == 200 and self.admin.url.endswith(path)
+                       and b'template:' not in body, (self.admin.status, self.admin.url))
+        self.check('log page has lines', CONNECTED.encode() in self.admin.open('/logs'))
+
+    def check_access(self):
+        for name in ('alice', 'bob', 'bob2'):
+            body = self.create_certificate(name)
+            self.check(f'create certificate {name}', b'alert-success' in body, alerts(body))
+        owner_id, other_id = self.create_user('u-alice'), self.create_user('u-other')
+        self.check('users created', owner_id and other_id)
+        body = self.admin.open('/profile/cert/assign', {'userID': owner_id, 'certName': 'alice'})
+        self.check('assign certificate', b'alert-success' in body, alerts(body))
+
+        owner, other = Browser('u-alice'), Browser('u-other')
+        body = owner.open('/displayimage/alice')
+        self.check('owner gets the QR code', owner.status == 200 and body.startswith(b'\x89PNG'), owner.status)
+        body = other.open('/displayimage/alice')
+        self.check('other user gets no QR code', other.status == 403 and b'PNG' not in body, other.status)
+        other.open('/certificates/alice')
+        self.check('other user gets no profile', other.status == 403, other.status)
+        self.check('client connects', *self.connects(self.profile('alice', owner)))
+
+        self.admin.open(f'/profile/delete/{owner_id}', {})
+        owner.open('/profile')
+        self.check('session of the deleted user ends', owner.url.endswith('/login'), owner.url)
+        next_id = self.create_user('u-next')
+        self.check('new user has a new ID', next_id and next_id != owner_id, (owner_id, next_id))
+        owner.open('/profile')
+        self.check('old session does not become the new user', owner.url.endswith('/login'), owner.url)
+        new = Browser('u-next')
+        new.open('/certificates/alice')
+        self.check('new user does not get the certificate', new.status == 403, new.status)
+
+    def check_revocation(self):
+        body = self.certificate_action('renew', 'alice')
+        self.check('renew', b'alert-success' in body, alerts(body))
+        self.check('renewed client connects', *self.connects(self.profile('alice')))
+        bob = self.profile('bob')
+        self.check('bob connects before revocation', *self.connects(bob))
+        body = self.certificate_action('revoke', 'bob')
+        self.check('revoke', b'alert-success' in body, alerts(body))
+        connected, log = self.connects(bob)
+        self.check('revoked client is rejected', not connected, log)
+        body = self.certificate_action('burn', 'bob')
+        self.check('remove', b'alert-success' in body, alerts(body))
+        secrets = docker('exec', UI, 'cat', '/etc/openvpn/clients/oath.secrets').stdout.split()
+        names = [line.split(':')[0] for line in secrets]
+        self.check('only the 2FA secret of bob is gone', names == ['alice', 'bob2'], names)
+        connected, log = self.connects(bob)
+        self.check('revoked client is rejected after removal', not connected, log)
+        body = self.admin.open('/certificates/revoke/bob2/FFFF/bob2', {})
+        self.check('failed revocation is reported', b'alert-danger' in body, alerts(body))
+
+    def check_server_config(self):
+        body = self.admin.open('/ov/config', Forms(self.admin.open('/ov/config')).having('Port'))
+        self.check('save server config', b'alert-success' in body, alerts(body))
+        time.sleep(3)  # the UI stops the server, then Docker starts it again
+        self.check('server accepts the config of the UI', wait(self.server_ready, 40), logs(SERVER, '--tail', '8'))
+        self.check('client connects after saving', *self.connects(self.profile('alice')))
+
+    def check_process(self):
+        leak = re.search(r'panic|goroutine|\$2[aby]\$|\$s2\$|\$argon|' + re.escape(PASSWORD), logs(UI))
+        self.check('no secrets or panics in the UI log', not leak, 'a pattern matched, see the container log')
+        users = docker('exec', UI, 'sh', '-c', "ps -o user,args | grep '[.]/openvpn-ui$'").stdout.split('\n')[:-1]
+        self.check('web process is unprivileged', users and not any(line.startswith('root') for line in users), users)
+
+    def run(self):
+        try:
+            self.cleanup()
+            self.prepare()
+            self.start()
+            self.check_pages()
+            self.check_access()
+            self.check_revocation()
+            self.check_server_config()
+            self.check_process()
+        except Exception as error:  # a stopped test is a failed test
+            self.check('test runs to the end', False, repr(error))
+        finally:
+            self.cleanup()
+        print('FAILS', self.failed)
+        return bool(self.failed)
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    sys.exit(Stack(*sys.argv[1:]).run())
