@@ -29,6 +29,9 @@ jobs:
       - name: Test
         run: go test -race ./...
 
+      - name: Test the release scripts
+        run: python3 -m unittest discover ci
+
   vuln:
     runs-on: ubuntu-latest
     timeout-minutes: 15

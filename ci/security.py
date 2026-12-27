@@ -1,0 +1,88 @@
+"""Decides what the nightly run does with the findings of ci/scan/scan.sh.
+
+Usage:
+  security.py decide REPORTS CHANGED   print none, rebuild, patch or issue; CHANGED lists the files
+                                       that changed on main since the release tag
+  security.py check OLD NEW            exit code 1 if the candidate NEW must not replace OLD
+  security.py list REPORTS             print the findings as a Markdown list
+REPORTS, OLD and NEW are directories written by scan.sh.
+"""
+import json
+import sys
+from pathlib import Path
+from typing import NamedTuple
+
+# A patch release needs a change in one of these ...
+DEPENDENCIES = ('go.mod', 'go.sum', 'vendor/', 'Dockerfile.ci', 'build/Dockerfile')
+# ... and may also hold changes that are not part of the image
+NOT_IN_IMAGE = ('.github/', 'ci/', 'tests/', 'docs/')
+
+
+class Finding(NamedTuple):
+    kind: str  # alpine, go or qrencode
+    target: str
+    package: str
+    cve: str
+
+
+def findings(reports):
+    """Findings of all architectures. A report that did not see the packages of the image is an error."""
+    if not reports:
+        raise ValueError('no scan reports')
+    found = set()
+    for report in reports:
+        results = report.get('Results') or []
+        if not any(result.get('Class') == 'os-pkgs' for result in results):
+            raise ValueError('scan report without system packages')
+        for result in results:
+            target = 'os' if result['Class'] == 'os-pkgs' else result['Target'].rsplit('/', 1)[-1]
+            kind = {'os': 'alpine', 'qrencode': 'qrencode'}.get(target, 'go')
+            found |= {Finding(kind, target, item['PkgName'], item['VulnerabilityID'])
+                      for item in result.get('Vulnerabilities') or []}
+    return found
+
+
+def is_dependency(path):
+    return path in DEPENDENCIES or path.startswith('vendor/')
+
+
+def is_in_image(path):
+    return not (path.startswith(NOT_IN_IMAGE) or ('/' not in path and path.endswith('.md')))
+
+
+def decide(found, changed):
+    if not found:
+        return 'none'
+    kinds = {finding.kind for finding in found}
+    only_dependencies = all(is_dependency(path) for path in changed if is_in_image(path))
+    if kinds != {'alpine'} and only_dependencies and any(map(is_dependency, changed)):
+        return 'patch'
+    return 'rebuild' if 'alpine' in kinds else 'issue'
+
+
+def candidate_ok(old, new):
+    """The candidate has no open Alpine finding, nothing new, and improves an image that has findings."""
+    return new <= old and not any(finding.kind == 'alpine' for finding in new) and (new != old or not old)
+
+
+def load(directory):
+    return findings([json.loads(path.read_text()) for path in sorted(Path(directory).glob('*.json'))])
+
+
+def main(command, *args):
+    if command == 'decide':
+        print(decide(load(args[0]), Path(args[1]).read_text().split()))
+    elif command == 'check':
+        old, new = map(load, args)
+        print(f'{len(old)} findings before, {len(new)} in the candidate')
+        return 0 if candidate_ok(old, new) else 1
+    elif command == 'list':
+        for finding in sorted(load(args[0])):
+            print(f'- {finding.cve}: `{finding.package}` in {finding.target} ({finding.kind})')
+    else:
+        raise SystemExit(__doc__)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(*sys.argv[1:]) if len(sys.argv) > 2 else __doc__)

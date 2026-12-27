@@ -147,6 +147,7 @@ with self.assertRaises(ValueError): findings([{}])                # report witho
 
 ### Task 6: Documentation, settings and start
 
+- [ ] README and Compose examples of both repositories: recommend `openvpn-ui:0.9` and `openvpn-server:0.6`. A server pinned to `0.9.8` gets rebuilt Alpine packages, but never a Go fix, because that is released as `0.9.8.1`.
 - [ ] README of both repositories: tags and what they mean, how to go back to a fixed tag, how to switch `NIGHTLY_PUBLISH` off, diagram of the flow. Changelog entries.
 - [ ] Default workflow permission of both repositories to read-only. Run each workflow once afterwards. Expected: green.
 - [ ] Code review of the whole branch, then merge.
