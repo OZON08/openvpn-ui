@@ -14,8 +14,8 @@
   --v097-text: #212529;
   --v097-text-soft: #495057;
   --v097-text-mute: #6c757d;
-  --v097-accent: #6366f1;
-  --v097-accent-hover: #818cf8;
+  --v097-accent: #5b5ef0;
+  --v097-accent-hover: #4f46e5;
   --v097-accent-soft: rgba(99,102,241,.15);
   --v097-success: #10b981;
   --v097-warning: #f59e0b;
@@ -88,7 +88,7 @@ h1,h2,h3,h4,h5,h6 { color: var(--v097-text) !important; font-weight: 600 !import
 .nav-sidebar .nav-link:hover { background: var(--v097-surface-2) !important; color: var(--v097-text) !important; }
 .nav-sidebar .nav-link.active {
   background: var(--v097-accent-soft) !important;
-  color: var(--v097-accent-hover) !important;
+  color: var(--v097-accent-text) !important;
   box-shadow: inset 2px 0 0 var(--v097-accent);
 }
 .nav-sidebar .nav-icon { font-size: 14px !important; width: 18px; text-align: center; }
@@ -143,7 +143,7 @@ h1,h2,h3,h4,h5,h6 { color: var(--v097-text) !important; font-weight: 600 !import
 .navbar-nav .nav-link:hover { color: var(--v097-text) !important; background: var(--v097-surface-2) !important; }
 .navbar-nav .nav-item.active > .nav-link,
 .navbar-nav .nav-link.active {
-  color: var(--v097-accent-hover) !important;
+  color: var(--v097-accent-text) !important;
   background: var(--v097-accent-soft) !important;
 }
 
@@ -227,11 +227,11 @@ h1,h2,h3,h4,h5,h6 { color: var(--v097-text) !important; font-weight: 600 !import
   padding: 3px 8px !important; border-radius: 999px !important;
   letter-spacing: .02em;
 }
-.badge.bg-success { background: rgba(16,185,129,.15) !important; color: #34d399 !important; }
-.badge.bg-danger  { background: rgba(239,68,68,.15) !important; color: #f87171 !important; }
-.badge.bg-warning { background: rgba(245,158,11,.15) !important; color: #fbbf24 !important; }
+.badge.bg-success { background: rgba(16,185,129,.15) !important; color: var(--v097-success-text) !important; }
+.badge.bg-danger  { background: rgba(239,68,68,.15) !important; color: var(--v097-danger-text) !important; }
+.badge.bg-warning { background: rgba(245,158,11,.15) !important; color: var(--v097-warning-text) !important; }
 .badge.bg-secondary { background: var(--v097-surface-2) !important; color: var(--v097-text-soft) !important; }
-.badge.bg-primary { background: var(--v097-accent-soft) !important; color: var(--v097-accent-hover) !important; }
+.badge.bg-primary { background: var(--v097-accent-soft) !important; color: var(--v097-accent-text) !important; }
 
 /* ---------- Buttons ---------- */
 .btn {
@@ -320,7 +320,7 @@ body.login-page { background: var(--v097-bg) !important; }
   font-size: 12px;
   padding: 12px 18px !important;
 }
-.main-footer a { color: var(--v097-accent-hover) !important; }
+.main-footer a { color: var(--v097-accent-text) !important; }
 
 /* ---------- Version badge ---------- */
 .v097-version-badge {
@@ -350,7 +350,7 @@ body.login-page { background: var(--v097-bg) !important; }
 }
 .nav-tabs .nav-link:hover { color: var(--v097-text) !important; }
 .nav-tabs .nav-link.active {
-  color: var(--v097-accent-hover) !important;
+  color: var(--v097-accent-text) !important;
   background: transparent !important;
   border-bottom-color: var(--v097-accent) !important;
 }
