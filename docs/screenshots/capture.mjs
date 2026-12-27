@@ -1,6 +1,10 @@
 // Playwright screenshot capture for docs/images.
 // Runs a headless Chromium, logs in with the creds in the env, walks the UI
 // and writes PNGs to docs/images (filenames match the README references).
+// It only opens pages and dialogs and never sends a form except the login.
+// The pictures need the clients of demo.py, which starts this script twice:
+// UI_SECOND=1 takes the pictures of the two factor mode and of the monitor,
+// which needs up to two minutes to show the clients. Otherwise it takes all others.
 //
 // Usage (from docs/screenshots/):
 //   npm install
@@ -35,53 +39,118 @@ if (!UI_USER || !UI_PASS) {
   process.exit(1);
 }
 
-// Each view produces one PNG. `tab` clicks a Monitor tab before shooting.
+const row = name => `tr:has(a[href="/certificates/${name}"])`;
+const openDialog = (target, fields = {}) => async page => {
+  await page.locator(`[data-target="${target}"]`).first().click();
+  await page.locator(`${target}.show`).waitFor();
+  for (const [field, value] of Object.entries(fields)) await page.fill(`${target} [name="${field}"]`, value);
+};
+
+// Each view produces one PNG of the full page, or of the window behind a dialog. Options:
+//   open    runs before the picture, for example to open a dialog
+//   mark    elements that get a numbered frame
+//   part    only the area of these elements
+//   dark    dark theme
 const views = [
-  { file: 'OpenVPN-UI-Home.png',                  path: '/' },
-  { file: 'OpenVPN-UI-Certs.png',                 path: '/certificates' },
-  { file: 'OpenVPN-UI-Monitor-Sessions.png',      path: '/monitor' },
-  { file: 'OpenVPN-UI-Monitor-Users.png',         path: '/monitor', tab: '#tab-users' },
-  { file: 'OpenVPN-UI-Monitor-Retention.png',     path: '/monitor', tab: '#tab-retention' },
-  { file: 'OpenVPN-UI-Monitor-InfluxDB.png',      path: '/monitor', tab: '#tab-influx' },
-  { file: 'OpenVPN-UI-Logs.png',                  path: '/logs' },
-  { file: 'OpenVPN-UI-Settings.png',              path: '/settings' },
-  { file: 'OpenVPN-UI-Server-config.png',         path: '/ov/config' },
-  { file: 'OpenVPN-UI-ClientConf.png',            path: '/ov/clientconfig' },
-  { file: 'OpenVPN-UI-EasyRsaVars.png',           path: '/easyrsa/config' },
-  { file: 'OpenVPN-UI-Maintenance.png',           path: '/dangerzone' },
-  { file: 'OpenVPN-UI-Profile.png',               path: '/profile' },
+  { file: 'Login', path: '/login' },
+  { file: 'Home', path: '/' },
+  { file: 'Home-dark', path: '/', dark: true },
+  { file: 'Certs', path: '/certificates' },
+  { file: 'Create-Cert', path: '/certificates', open: openDialog('#modal-default') },
+  { file: 'Certs-Details_OK', path: '/certificates', open: openDialog('#Alice-modal') },
+  { file: 'Certs-Details-Expire', path: '/certificates', open: openDialog('#Dormouse-modal') },
+  { file: 'New_Client', path: '/certificates',
+    open: openDialog('#modal-default', { Name: 'Cheshire-Cat', staticip: '10.0.70.9' }) },
+  { file: 'New_Client_download', path: '/certificates', part: ['.card:has(table)'], mark: [`${row('Alice')} td a`] },
+  { file: 'Cert-Renew.01', path: '/certificates', part: ['.card:has(table)'],
+    mark: [`${row('The-Mad-Hatter')} form[action*="/renew/"] button`] },
+  { file: 'Revoke', path: '/certificates', part: ['.card:has(table)'],
+    mark: [`${row('The-Mad-Hatter')} form[action*="/revoke/"] button`, `${row('White-Rabbit')} form[action*="/burn/"] button`] },
+  { file: 'Restart', path: '/certificates', part: ['.card:has(form[action$="/restart"])'] },
+  { file: 'Monitor', path: '/monitor', second: true },
+  { file: 'Logs', path: '/logs', open: page => page.$eval('#Logs', log => { log.scrollTop = log.scrollHeight; }) },
+  { file: 'Config', path: '/settings' },
+  { file: 'Server-config', path: '/ov/config' },
+  { file: 'Server-config-edit', path: '/ov/config', open: openDialog('#config-view-modal') },
+  { file: 'ClientConf', path: '/ov/clientconfig' },
+  { file: 'ext_serv_ip1', path: '/', part: ['.brand-link', '.nav-sidebar'], mark: ['.nav-link[href="/ov/clientconfig"]'] },
+  { file: 'ext_serv_ip2', path: '/ov/clientconfig', part: ['.content .card-header', '.form-group:has(#OpenVpnServerPort)'],
+    mark: ['#ServerAddress', '#OpenVpnServerPort'] },
+  { file: 'EasyRsaVars', path: '/easyrsa/config' },
+  { file: 'EasyRsaVars-View', path: '/easyrsa/config', open: openDialog('#easyrsa-view-modal') },
+  { file: 'Maintenance', path: '/dangerzone' },
+  { file: 'Profile', path: '/profile' },
+  { file: 'ProfileAdmin', path: '/profile', open: page => page.click('.user-menu > a'),
+    mark: ['.user-menu > a', '.user-menu a[href="/profile"]', 'a[href="#tab_2"]', 'a[href="#tab_3"]'] },
+  { file: 'ProfileCreate', path: '/profile', open: page => page.click('a[href="#tab_2"]') },
+  { file: 'ProfileManage', path: '/profile', open: page => page.click('a[href="#tab_3"]') },
+  { file: '2FA-Cert-Create', path: '/certificates', second: true,
+    open: openDialog('#modal-default', { Name: 'Cheshire-Cat', TFAName: 'cheshire-cat@example.org' }) },
+  { file: '2FA-Cert-details', path: '/certificates', second: true, open: openDialog('#Alice-modal') },
 ];
 
+// Draws frames over the page, numbered if there is more than one
+async function mark(page, selectors) {
+  for (const [index, selector] of selectors.entries()) {
+    const box = await page.locator(selector).first().boundingBox();
+    await page.evaluate(({ box, label }) => {
+      const [left, top] = [Math.max(box.x - 5, 0), Math.max(box.y - 5, 0)];
+      const [right, bottom] = [Math.min(box.x + box.width + 5, innerWidth), box.y + box.height + 5];
+      const frame = document.createElement('div');
+      frame.style.cssText = `position:absolute;z-index:9999;border:3px solid #dc2626;border-radius:8px;pointer-events:none;
+        left:${left}px;top:${top}px;width:${right - left}px;height:${bottom - top}px`;
+      if (label) {
+        frame.innerHTML = `<span style="position:absolute;left:-14px;top:${Math.max(-14, -3 - top)}px;width:22px;height:22px;
+          border-radius:50%;background:#dc2626;color:#fff;font:bold 14px/22px sans-serif;text-align:center">${label}</span>`;
+      }
+      document.body.append(frame);
+    }, { box, label: selectors.length > 1 ? index + 1 : 0 });
+  }
+}
+
+async function capture(page, view) {
+  await page.emulateMedia({ colorScheme: view.dark ? 'dark' : 'light', reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: WIDTH, height: 760 });
+  await page.goto(UI_URL + view.path);
+  await page.waitForLoadState('networkidle');
+  if (view.open) {
+    await view.open(page);
+    await page.waitForTimeout(400); // end of the fade-in
+  }
+  // The window grows to the dialog or the page, because the menu is only as high as the window
+  const height = await page.evaluate(() => {
+    const dialog = document.querySelector('.modal.show .modal-content');
+    return Math.max(innerHeight, dialog ? dialog.getBoundingClientRect().bottom + 30 : document.documentElement.scrollHeight);
+  });
+  await page.setViewportSize({ width: WIDTH, height: Math.ceil(height) });
+  if (view.mark) await mark(page, view.mark);
+  const options = { path: resolve(outDir, `OpenVPN-UI-${view.file}.png`), animations: 'disabled' };
+  if (view.part) {
+    const boxes = await Promise.all(view.part.map(selector => page.locator(selector).first().boundingBox()));
+    const [x, y] = ['x', 'y'].map(side => Math.max(Math.min(...boxes.map(box => box[side])) - 8, 0));
+    const end = (side, size) => Math.max(...boxes.map(box => box[side] + box[size])) + 8;
+    options.clip = { x, y, width: end('x', 'width') - x, height: end('y', 'height') - y };
+  }
+  await page.screenshot(options);
+  console.log(`  wrote OpenVPN-UI-${view.file}.png`);
+}
+
+const WIDTH = 1280;
 const browser = await chromium.launch();
-const context = await browser.newContext({
-  viewport: { width: 1400, height: 900 },
-  deviceScaleFactor: 2,
-});
+const context = await browser.newContext({ deviceScaleFactor: 1.5, locale: 'en-US' });
 const page = await context.newPage();
 
-// Login screen first — capture before we submit.
-await page.goto(`${UI_URL}/login`);
-await page.waitForLoadState('networkidle');
-await page.screenshot({ path: resolve(outDir, 'OpenVPN-UI-Login.png') });
-console.log('  wrote OpenVPN-UI-Login.png');
+const selected = views.filter(view => Boolean(view.second) === Boolean(process.env.UI_SECOND));
+for (const view of selected.filter(view => view.path === '/login')) await capture(page, view);
 
+await page.goto(`${UI_URL}/login`);
 await page.fill('input[name="login"]', UI_USER);
 await page.fill('input[name="password"]', UI_PASS);
 await Promise.all([
   page.waitForURL(url => !url.pathname.startsWith('/login'), { timeout: 10_000 }),
   page.click('button[type="submit"]'),
 ]);
-
-for (const v of views) {
-  await page.goto(`${UI_URL}${v.path}`);
-  await page.waitForLoadState('networkidle');
-  if (v.tab) {
-    await page.click(`a[href="${v.tab}"]`);
-    await page.waitForTimeout(350); // tab fade-in
-  }
-  await page.screenshot({ path: resolve(outDir, v.file), fullPage: true });
-  console.log(`  wrote ${v.file}`);
-}
+for (const view of selected.filter(view => view.path !== '/login')) await capture(page, view);
 
 await browser.close();
-console.log(`\nDone. ${views.length + 1} screenshots in ${outDir}`);
+console.log(`\nDone. ${selected.length} screenshots in ${outDir}`);
