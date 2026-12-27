@@ -4,8 +4,7 @@
   <meta charset="utf-8">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <title>{{t $.Lang "OpenVPN UI | Log in"}}</title>
-  <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,400i,700&display=fallback">
+  <meta content="width=device-width, initial-scale=1" name="viewport">
   <link rel="stylesheet" href="/static/css/font-awesome.min.css">
   <link rel="stylesheet" href="/static/css/ionicons.min.css">
   <link rel="stylesheet" href="/static/css/AdminLTE.min.3.2.0.css">
@@ -25,6 +24,7 @@
       <p class="login-box-msg"><small>{{t $.Lang "Sign in to start your session"}}</small></p>
 
       {{if .error}}<div class="alert alert-danger" role="alert">{{.error}}</div>{{end}}
+      {{template "common/alert.html" .}}
 
       <form action="{{urlfor "LoginController.Login"}}" method="post">
         <div class="input-group mb-3">

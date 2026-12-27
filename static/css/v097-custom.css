@@ -375,7 +375,8 @@ hr { border-color: var(--v097-border-soft) !important; }
   color: var(--v097-text);
   background: var(--v097-border);
 }
-.theme-btn.active {
+.theme-btn.active,
+.lang-btn[aria-pressed="true"] {
   background: var(--v097-accent) !important;
   color: #fff !important;
 }

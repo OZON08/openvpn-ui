@@ -11,7 +11,7 @@ RUN CGO_ENABLED=1 go build -mod=vendor -o openvpn-ui .
 FROM golang:1.27.5-alpine AS qrencode-builder
 
 RUN apk add --no-cache git
-RUN git clone --depth 1 --branch v0.2.0 https://github.com/OZON08/qrencode /app/qrencode
+RUN git clone --depth 1 --branch v0.2.1 https://github.com/OZON08/qrencode /app/qrencode
 
 WORKDIR /app/qrencode
 RUN go build -o qrencode main.go

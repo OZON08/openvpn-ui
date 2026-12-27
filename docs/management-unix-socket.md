@@ -1,6 +1,6 @@
 # Management interface over a Unix socket
 
-Status: 2026-10-31. The change is merged into `main`. The complete stack was tested with commit `9de7044`, built from `Dockerfile.ci`, against `ozon08/openvpn-server:dev` with OpenVPN 2.7.7 and easy-rsa 3.2.5.
+Status: 2026-10-31. The change is merged into `main`. The complete stack was tested with commit `9681e84`, built from `Dockerfile.ci`, against `ozon08/openvpn-server:dev` with OpenVPN 2.7.7 and easy-rsa 3.2.5.
 
 ## Goal
 
@@ -27,7 +27,7 @@ The matching server change is in the `openvpn-server` repo, version v0.6.4, in `
 | `views/settings.html` | Placeholders show the socket |
 | `docs/docker-compose.yml`, `docs/docker-compose.influx.yml` | New `./run:/etc/openvpn/run` volume, healthcheck checks socket and process, port entry removed, `privileged` replaced by `/dev/net/tun` and the forwarding sysctl as in `openvpn-server`, `start_period` of 7200s |
 | `go.mod`, `go.sum`, `vendor/` | `openvpn-server-config` v0.5.0, Go 1.26.10 and security updates for `x/net`, `x/text`, `grpc`, `go-ntlmssp` and `klauspost/compress` |
-| `build/build.sh`, `build/Dockerfile-beego`, `Dockerfile.ci`, `build/standalone-install.sh` | Go 1.26.10. `build/build.sh` rejects armv5 and armv6 |
+| `build/build.sh`, `build/Dockerfile-beego`, `Dockerfile.ci`, `build/standalone-install.sh` | Go 1.27.5. `build/build.sh` rejects armv5 and armv6 |
 | `build/assets/start.sh` | Adds `openvpn-ui` to the group `openvpn-mi`, limits group access in `/etc/openvpn` to the paths the UI manages, hands the rendered files to `openvpn-ui`, skips symlinks and hardlinks in what it changes as root, prepares a missing `server.conf`, and no longer reads its path from `conf/app.conf`, which the web user can change. `OPENVPN_DIR` overrides the default `/etc/openvpn` |
 | `build/Dockerfile` | Installs `su-exec` and creates the user `openvpn-ui`, which `start.sh` needs |
 | `CHANGELOG.md` | Entry for this change |
@@ -57,7 +57,7 @@ To use another GID, set `OPENVPN_MI_GID` to the same value on both services. Rec
 
 The web user has UID and GID 61195, because 1000 often belongs to the host user. `start.sh` gives files of UID 1000 in the managed paths and in `db` to the web user, so **a host user with UID 1000 loses access to them**. No host account should use UID or GID 61195, because it can read the PKI. `OPENVPN_MI_GID` must not be 61195 either, and the UI stops at startup if it is.
 
-The certificate scripts need to read `pki/private/ca.key`. It belongs to root with mode `0640`, so the web process cannot change it.
+The certificate scripts need to read `pki/private/ca.key`, which belongs to root with mode `0640`. This protects the key from the host user and from writing to the file. **It does not protect the CA from a compromised web process**, which can read the key and, with group write on `pki/private`, replace the file. A key created through the UI belongs to the web user until the next start.
 
 The UI container mounts only the paths it manages, so it does not see `fw-rules.sh` and `.env`. `server.conf` must exist before the first start, as for the `openvpn` service.
 
@@ -110,7 +110,7 @@ The UI keeps its TCP settings until the `run` directory exists, so it stays on t
 
 A custom GID through `.env` was tested on both services.
 
-Commit `9de7044` was tested with 148 checks and no failures, once with a copied PKI and once with a new PKI from easy-rsa 3.2.5. The stack used the compose file of the commit, without `docker.sock`:
+Commit `9681e84` was tested with 150 checks and no failures, once with a copied PKI and once with a new PKI from easy-rsa 3.2.5. The stack used the compose file of the commit, without `docker.sock`:
 
 - Certificates created, renewed and revoked through the web interface, with real client connections. Revoked certificates are rejected, also after a removal and a new CRL.
 - Anonymous requests and other users are refused on the configuration pages and the signal API. Their `POST` requests change nothing.
@@ -134,6 +134,9 @@ Also covered by that test:
 - Upgrade from files of UID and GID 1000: nothing managed stays with UID 1000, `ca.key` has `0:61195` and mode `0640`, and `nobody` reads `crl.pem` after a revoke.
 - A hand-added `client-disconnect` line stays once after two saves, with one `management` and one TLS line.
 - The log holds no password hash and no debug lines.
+- Drop DB restarts the UI, and the admin from the environment can log in.
+- In a browser: login, wrong password, creating and deleting a user, seeding assignments, restart, logout, language and theme switch, the TLS field by keyboard, and a width of 375 pixels. No page errors. This is not a BITV audit.
+- An image built with `build/build.sh` passed the same stack test at commit `b3837e7`.
 
 ## Restart and TA key
 
@@ -143,7 +146,6 @@ A container with `network_mode: service:openvpn` is not restarted with `openvpn`
 
 ## Not tested
 
-- An image built with `build/build.sh`, including the `build/Dockerfile` change.
 - Rootless Docker. It is not available on the test machine.
 - Installs without containers.
 

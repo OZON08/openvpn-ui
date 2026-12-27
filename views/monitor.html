@@ -31,7 +31,7 @@
           <div class="card-body">
             {{if .ActiveSessions}}
             <div class="table-responsive"><table class="table no-margin">
-              <thead><tr><th>Common Name</th><th>{{t $.Lang "Real IP"}}</th><th>{{t $.Lang "Virtual IP"}}</th><th>{{t $.Lang "Connected Since (UTC)"}}</th><th class="text-right">{{t $.Lang "KB In"}}</th><th class="text-right">{{t $.Lang "KB Out"}}</th><th>{{t $.Lang "History"}}</th></tr></thead>
+              <thead><tr><th>{{t $.Lang "Common Name"}}</th><th>{{t $.Lang "Real IP"}}</th><th>{{t $.Lang "Virtual IP"}}</th><th>{{t $.Lang "Connected Since (UTC)"}}</th><th class="text-right">{{t $.Lang "KB In"}}</th><th class="text-right">{{t $.Lang "KB Out"}}</th><th>{{t $.Lang "History"}}</th></tr></thead>
               <tbody>
                 {{range .ActiveSessions}}
                 <tr>
@@ -84,7 +84,7 @@
           <div class="card-body">
             {{if .UserAggregates}}
             <div class="table-responsive"><table class="table no-margin">
-              <thead><tr><th>Common Name</th><th class="text-right">{{t $.Lang "Sessions"}}</th><th class="text-right">{{t $.Lang "Total KB In"}}</th><th class="text-right">{{t $.Lang "Total KB Out"}}</th><th>{{t $.Lang "Last seen"}}</th><th></th></tr></thead>
+              <thead><tr><th>{{t $.Lang "Common Name"}}</th><th class="text-right">{{t $.Lang "Sessions"}}</th><th class="text-right">{{t $.Lang "Total KB In"}}</th><th class="text-right">{{t $.Lang "Total KB Out"}}</th><th>{{t $.Lang "Last seen"}}</th><th></th></tr></thead>
               <tbody>
                 {{range .UserAggregates}}
                 <tr>
@@ -151,7 +151,7 @@
       <!-- ============= INFLUXDB ============= -->
       <div class="tab-pane fade" id="tab-influx" role="tabpanel">
         <div class="card card-default">
-          <div class="card-header"><h3 class="card-title">InfluxDB status</h3></div>
+          <div class="card-header"><h3 class="card-title">{{t $.Lang "InfluxDB status"}}</h3></div>
           <div class="card-body">
             {{if .InfluxStatus}}
             <div class="row">

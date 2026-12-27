@@ -9,7 +9,7 @@ import (
 const HandLinesHeader = "# Lines added outside the form, kept by OpenVPN UI"
 
 // repeatableDirectives may appear several times, so a hand-added line can sit next to one of the form.
-var repeatableDirectives = []string{"push", "route", "iroute", "setenv"}
+var repeatableDirectives = []string{"push", "push-remove", "route", "route-ipv6", "iroute", "iroute-ipv6", "setenv", "setenv-safe", "plugin"}
 
 // confUnit is one active line of a config, or one inline block such as <ca>...</ca>.
 type confUnit struct {

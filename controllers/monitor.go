@@ -410,16 +410,9 @@ func (c *APIMonitorHookController) Post() {
 		session, _ = models.FindActiveSession(payload.CommonName, payload.RealIP, connectedAt)
 	}
 	if session == nil {
-		// Fall back: close the newest active session for this CN.
+		// Fall back without the time. Another connection of this name must stay open.
 		active, _ := models.FindActiveSessionsByCN(payload.CommonName)
-		if len(active) > 0 {
-			session = active[0]
-			for _, s := range active[1:] {
-				if s.ConnectedAt.After(session.ConnectedAt) {
-					session = s
-				}
-			}
-		}
+		session = pickSessionToClose(active, payload.RealIP)
 	}
 	if session == nil {
 		logs.Info("disconnect hook: no active session for %s (creating closed record)", payload.CommonName)
@@ -532,4 +525,19 @@ func (c *APIMonitorInfluxController) Get() {
 		"flushed_24h": status.Flushed24h,
 		"errors_24h":  status.Errors24h,
 	})
+}
+
+// pickSessionToClose returns the newest session of the address. With other
+// addresses, it only returns a session if it is the only one of this name.
+func pickSessionToClose(active []*models.VpnSession, realIP string) *models.VpnSession {
+	var newest *models.VpnSession
+	for _, s := range active {
+		if s.RealIP == realIP && (newest == nil || s.ConnectedAt.After(newest.ConnectedAt)) {
+			newest = s
+		}
+	}
+	if newest == nil && len(active) == 1 {
+		return active[0]
+	}
+	return newest
 }

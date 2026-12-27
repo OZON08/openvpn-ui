@@ -187,8 +187,8 @@
       <div class="form-group">
         <label for="TLSControlChannel">{{t $.Lang "TLS control channel"}}</label>
         <select name="TLSControlChannel" id="TLSControlChannel" class="form-control" aria-describedby="TLSControlChannelHelp">
-          <option value="tls-crypt pki/ta.key" {{if eq .Settings.TLSControlChannel "tls-crypt pki/ta.key"}}selected{{end}}>tls-crypt: authenticates and encrypts the control channel</option>
-          <option value="tls-auth pki/ta.key 0" {{if eq .Settings.TLSControlChannel "tls-auth pki/ta.key 0"}}selected{{end}}>tls-auth: only authenticates the control channel</option>
+          <option value="tls-crypt pki/ta.key" {{if eq .Settings.TLSControlChannel "tls-crypt pki/ta.key"}}selected{{end}}>{{t $.Lang "tls-crypt: authenticates and encrypts the control channel"}}</option>
+          <option value="tls-auth pki/ta.key 0" {{if eq .Settings.TLSControlChannel "tls-auth pki/ta.key 0"}}selected{{end}}>{{t $.Lang "tls-auth: only authenticates the control channel"}}</option>
           {{if and (ne .Settings.TLSControlChannel "tls-crypt pki/ta.key") (ne .Settings.TLSControlChannel "tls-auth pki/ta.key 0")}}
           <option value="{{ .Settings.TLSControlChannel }}" selected>{{t $.Lang "Current value:"}} {{ .Settings.TLSControlChannel }}</option>
           {{end}}

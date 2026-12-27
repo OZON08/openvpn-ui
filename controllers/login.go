@@ -108,11 +108,10 @@ func (c *LoginController) Login() {
 		return
 	}
 	flash.Success("%s", c.T("Successfully logged in"))
-	flash.Store(&c.Controller)
 
 	c.SetLogin(user)
 	models.WriteAuditLog(user.Id, user.Login, "login", "", "", c.Ctx.Input.IP())
-	c.Redirect(c.URLFor("MainController.Get"), 303)
+	c.redirectWithFlash(flash, c.URLFor("MainController.Get"))
 }
 
 func (c *LoginController) Logout() {
@@ -122,9 +121,7 @@ func (c *LoginController) Logout() {
 	c.DelLogin()
 	flash := web.NewFlash()
 	flash.Success("%s", c.T("Successfully logged out"))
-	flash.Store(&c.Controller)
-
-	c.Ctx.Redirect(302, c.URLFor("LoginController.Login"))
+	c.redirectWithFlash(flash, c.URLFor("LoginController.Login"))
 }
 
 func (c *LoginController) GoogleLogin() {
@@ -170,6 +167,10 @@ func (c *LoginController) GoogleCallback() {
 		return
 	}
 
+	if !isVerifiedEmail(userinfo.VerifiedEmail) {
+		c.Ctx.WriteString("The email address is not verified")
+		return
+	}
 
 	// Check if the user's email domain is allowed
 	emailParts := strings.Split(userinfo.Email, "@")
@@ -241,7 +242,10 @@ func (c *LoginController) GoogleCallback() {
 
 	flash := web.NewFlash()
 	flash.Success("%s", c.T("Successfully logged in with Google"))
-	flash.Store(&c.Controller)
+	c.redirectWithFlash(flash, c.URLFor("MainController.Get"))
+}
 
-	c.Redirect(c.URLFor("MainController.Get"), 302)
+// isVerifiedEmail reports whether Google confirms that the address belongs to the account.
+func isVerifiedEmail(verified *bool) bool {
+	return verified != nil && *verified
 }

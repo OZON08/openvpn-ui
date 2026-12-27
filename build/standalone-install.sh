@@ -3,7 +3,7 @@
 #
 
 # All the variables
-GOVERSION="1.26.10"
+GOVERSION="1.27.5"
 
 # Description
 echo "This script will install OpenVPN-UI and all the dependencies on your local environment. No containers will be used."
@@ -108,7 +108,7 @@ then
     echo "Installing OpenVPN-UI and qrencode"
     source ~/.bashrc # reload bashrc to get bee command
     echo "Cloning qrencode into build directory"
-    git clone --depth 1 --branch v0.2.0 https://github.com/OZON08/qrencode
+    git clone --depth 1 --branch v0.2.1 https://github.com/OZON08/qrencode
 
     # Set environment variables
     export GO111MODULE='auto'
@@ -123,7 +123,7 @@ then
     go env -w GOFLAGS="-buildvcs=false"
     source ~/.bashrc
     bee version
-    bee pack -exr='^vendor|^ace.tar.bz2|^data.db|^build|^README.md|^docs'
+    bee pack -exr='^vendor|^ace.tar.bz2|^data.db|^build|^README.md|^docs|^server|^\.env'
 
     # Build qrencode
     echo "Building qrencode"

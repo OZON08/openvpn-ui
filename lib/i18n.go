@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -58,12 +59,19 @@ func PreferredLanguage(cookie, acceptLanguage string) string {
 	if supportedLanguage(cookie) {
 		return cookie
 	}
+	best, bestWeight := DefaultLanguage, 0.0
 	for _, part := range strings.Split(acceptLanguage, ",") {
-		tag, _, _ := strings.Cut(strings.TrimSpace(part), ";")
+		tag, params, _ := strings.Cut(strings.TrimSpace(part), ";")
 		base, _, _ := strings.Cut(strings.ToLower(tag), "-")
-		if supportedLanguage(base) {
-			return base
+		weight := 1.0
+		if q, ok := strings.CutPrefix(strings.TrimSpace(params), "q="); ok {
+			if parsed, err := strconv.ParseFloat(q, 64); err == nil {
+				weight = parsed
+			}
+		}
+		if supportedLanguage(base) && weight > bestWeight {
+			best, bestWeight = base, weight
 		}
 	}
-	return DefaultLanguage
+	return best
 }

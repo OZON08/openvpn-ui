@@ -33,7 +33,10 @@ if ! grep "/CN=$CERT_NAME/" "$INDEX" | grep -qv '/removed=1'; then
     echo "Last certificate of $CERT_NAME removed, cleaning up 2FA data"
     rm -f "$QR_CODE_PATH"
     if [ -f "$OATH_SECRETS" ]; then
-        sed -i'.bak' "/${TFA_NAME}/d" "$OATH_SECRETS"
+        # Only the entry of this name. Others can contain it, such as bob2 for bob.
+        cp "$OATH_SECRETS" "$OATH_SECRETS.bak"
+        TFA_NAME="$TFA_NAME" awk -F: '$1 != ENVIRON["TFA_NAME"]' "$OATH_SECRETS.bak" > "$OATH_SECRETS"
+        rm -f "$OATH_SECRETS.bak"
     fi
 fi
 

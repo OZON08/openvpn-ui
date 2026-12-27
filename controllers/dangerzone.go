@@ -53,15 +53,5 @@ func (c *DangerController) InitPKI() {
 
 // @router /container/restart/:key [post]
 func (c *DangerController) RestartContainer() {
-	flash := web.NewFlash()
-	name := c.GetString(":key")
-	//logs.Info("Controller: Restarting:", name)
-	if err := lib.RestartContainer(name); err != nil {
-		logs.Error("Error restarting container:", err)
-		//	logs.Error("Stack trace:", string(debug.Stack()))
-		flash.Error("%s", err.Error())
-	} else {
-		flash.Success(c.T("Success! Container \"%s\" has been restarted"), name)
-	}
-	c.redirectWithFlash(flash, c.URLFor("DangerController.Get"))
+	c.redirectWithFlash(c.restartFlash(c.GetString(":key")), c.URLFor("DangerController.Get"))
 }

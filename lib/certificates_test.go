@@ -2,6 +2,7 @@ package lib
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -303,5 +304,44 @@ func TestReadCertsSkipsRemovedEntries(t *testing.T) {
 	}
 	if len(certs) != 1 || certs[0].Serial != "BB" {
 		t.Fatalf("expected only serial BB, got %d entries", len(certs))
+	}
+}
+
+func TestRenewCertificateChecksAllValues(t *testing.T) {
+	for name, args := range map[string][2]string{
+		"address":  {"x&y", "alice"},
+		"2FA name": {"dynamic.pool", `alice\x2f`},
+	} {
+		err := RenewCertificate("alice", args[0], "AA01", args[1])
+		if err == nil || !strings.HasPrefix(err.Error(), "invalid") {
+			t.Errorf("%s: got %v, want a validation error", name, err)
+		}
+	}
+}
+
+// Removing "bob" must not remove the 2FA secret of "bob2" or "jim.bob".
+func TestRemovingACertificateKeepsOtherSecrets(t *testing.T) {
+	dir := t.TempDir()
+	for _, sub := range []string{"pki", "clients"} {
+		if err := os.Mkdir(filepath.Join(dir, sub), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	index := "R\t350101000000Z\t260101000000Z\tBB01\tunknown\t/CN=bob/name=bob/LocalIP=x/2FAName=bob\n"
+	secrets := filepath.Join(dir, "clients/oath.secrets")
+	if err := os.WriteFile(filepath.Join(dir, "pki/index.txt"), []byte(index), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(secrets, []byte("bob:1\nbob2:2\njim.bob:3\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("bash", "../build/assets/rmcert.sh", "bob", "BB01")
+	cmd.Env = append(os.Environ(), "EASY_RSA="+dir, "OPENVPN_DIR="+dir, "TFA_NAME=bob")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	got, _ := os.ReadFile(secrets)
+	if string(got) != "bob2:2\njim.bob:3\n" {
+		t.Errorf("secrets left: %q", got)
 	}
 }

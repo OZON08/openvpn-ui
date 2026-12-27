@@ -33,6 +33,7 @@ func TestHandLines(t *testing.T) {
 		"cleared custom option":        {"down /opt/app/old-custom-option.sh\n", ""},
 		"comment is dropped":           {"# client-disconnect /x\n; push \"a\"\n", ""},
 		"second push is kept":          {"push \"dhcp-option DOMAIN example.invalid\"\n", "push \"dhcp-option DOMAIN example.invalid\""},
+		"second plugin is kept":        {"plugin /b.so\n", "plugin /b.so"},
 		"push of the form":             {"push  \"route 10.0.60.0 255.255.255.0\"   # text\n", ""},
 		"former push of the form":      {"push \"route 10.0.50.0 255.255.255.0\"\n", ""},
 		"windows line ending":          {"client-connect /x\r\n", "client-connect /x"},

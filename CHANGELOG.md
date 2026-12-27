@@ -9,8 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- **2FA QR codes need access to the certificate** — any logged-in user could open the QR code of any certificate, which holds the 2FA secret.
+- **A new user no longer takes over a deleted one** — the ID of the last user was reused, so the new user got the certificates of the deleted one, whose open session also became a session of the new user. Deleting a user now removes the assignments, and IDs are not reused. Leftovers are removed at startup. **Check the assignments of users created after another was deleted.**
+- **API docs only load their own definition** — a link with `?url=` loaded a foreign definition into the page, which runs with the session of the user and could run scripts there.
+- **New session ID at login** — an ID known before the login no longer works afterwards.
+- **Google login needs a verified email address**.
+- **Values of a renewal are checked** — users who may renew a certificate could write other text into `index.txt`.
+- **New users need a password of 12 characters** — as on the profile page. It was 6, and the repeated password was not compared.
+- **Fonts no longer load from Google** — each page sent the IP address of the user to Google.
 - **Password hash and passphrases no longer in the log** — the log held the hash of the admin password on every start, passphrases of new certificates and full configurations. Debug output is off with `RunMode = prod`.
-- **The web user has its own UID and GID 61195** — UID and GID 1000 often belong to the host user, who could read and change the PKI, including `ca.key`. `start.sh` takes over files of UID 1000 in the managed paths, so that host user loses access to them. `ca.key` now belongs to root with mode `0640`.
+- **The web user has its own UID and GID 61195** — UID and GID 1000 often belong to the host user, who could read and change the PKI, including `ca.key`. `start.sh` takes over files of UID 1000 in the managed paths, so that host user loses access to them. `ca.key` now belongs to root with mode `0640`. The web process still has to read it, so its compromise remains a compromise of the CA.
 - **`docker.sock` removed** — access to it gives control over the host. Restart buttons now end the process and rely on `restart: always`. The web process could not reach the socket anyway, so these buttons and the TA key step had stopped working. The image has `openvpn` for the TA key, and no longer has `curl` and `jq`.
 - **The UI container mounts only the paths it manages** — it no longer sees `fw-rules.sh` and `.env`.
 - **Forged requests are rejected** — forms and API calls carry a token of the session, and the session cookie is `SameSite=Lax`. Scripts using the session API must send the token as `X-Xsrftoken`. The disconnect hook keeps its own token.
@@ -18,7 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **User management needs an administrator** — any logged-in user could create an administrator, and edit or delete users. Restarting the container needed no administrator either. The first user cannot be deleted.
 - **Profiles from `genclient.sh` have mode `0600`** — they hold the private key.
 - **Management interface moved to a Unix socket** — `server.conf` no longer opens TCP port 2080. The UI connects through `/etc/openvpn/run/mi.sock`, and stored TCP settings with port 2080 are migrated at startup. Requires `openvpn-server` v0.6.4 and the `./run:/etc/openvpn/run` volume in `docker-compose.yml`. The web process stays unprivileged and reaches the socket through the group `openvpn-mi` (GID 61194, `OPENVPN_MI_GID`).
-- **Dependency security updates** — `golang.org/x/net` v0.62.0, `golang.org/x/text` v0.43.0, `google.golang.org/grpc` v1.85.0, `github.com/Azure/go-ntlmssp` v0.1.1 and `github.com/klauspost/compress` v1.20.3. `govulncheck` reports no vulnerabilities in called code.
+- **Dependency security updates** — Go 1.27.5, `golang.org/x/net` v0.65.0, `golang.org/x/text` v0.45.0, `go.opentelemetry.io/otel` v1.48.0, `qrencode` v0.2.1, `google.golang.org/grpc` v1.85.0, `github.com/Azure/go-ntlmssp` v0.1.1 and `github.com/klauspost/compress` v1.20.3. `govulncheck` reports no vulnerabilities in called code.
 
 - **`start.sh` no longer reads its path from `conf/app.conf`** — the web user can change that file, and the script uses the path as root for `chgrp` and `chmod`. A compromised web process could have become root in the container. The path is now `/etc/openvpn`, or `OPENVPN_DIR` if set.
 - **`start.sh` limits group access in `/etc/openvpn`** — the web process could overwrite `fw-rules.sh`, `.env` and private keys. Group access now covers only `server.conf`, `config/`, `clients/`, `staticclients/` and `pki/`, and earlier group write is removed elsewhere. A host user with GID 1000 can now read the PKI, because the certificate scripts need it.
@@ -46,10 +54,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Failed certificate actions show an error** — a failed revocation, removal or renewal returned to the page without a message.
+- **Removing a certificate keeps other 2FA secrets** — removing `bob` also deleted the secrets of names that contain it, such as `bob2`, who could then no longer log in.
+- **Creating and editing users reports errors** — a name or email address that is taken failed without a message.
+- **Pages can be zoomed** — zooming was blocked on mobile devices.
 - **Monitor tracks each connection** — connections with `duplicate-cn` were merged and shown with one IP address, and a new session opened on each scrape. Real addresses no longer include `udp4:`.
 - **Restart Server button** — it called a route that does not exist.
 - **Log page** — the UI now mounts the log directory.
-- **Drop DB** — it looked in the wrong directory.
+- **Drop DB** — it looked in the wrong directory, and now restarts the UI to create the new database.
+- **Messages after a redirect** — assigning certificates, login and logout showed no message.
+- **Disconnect hook** — it no longer closes another connection of the same name.
 - **Saving the form keeps lines added by hand** — they were lost, such as the `client-disconnect` hook, which silently stopped the session data. A directive the form sets stays with the form.
 - **Creating client certificates** — the web user can now read the PKI, and `genclient.sh` no longer stops at a `chmod` it may not run.
 - **Static client addresses** — the files get mode `0644`, so that OpenVPN can read them without a server restart.

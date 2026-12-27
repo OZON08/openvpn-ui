@@ -19,8 +19,14 @@ type NewUser struct {
 	NewName       string `orm:"size(64);unique" form:"NewName" valid:"Required;"`
 	NewIsAdmin    bool   `orm:"default(false)" form:"IsAdmin" valid:"Required;"`
 	NewEmail      string `orm:"size(64)" form:"NewEmail" valid:"Required;Email"`
-	NewPassword   string `orm:"size(32)" form:"NewPassword" valid:"Required;MinSize(6)"`
+	NewPassword   string `orm:"size(32)" form:"NewPassword" valid:"Required;MinSize(12)"`
 	NewRepassword string `orm:"-" form:"NewRepassword" valid:"Required"`
+}
+
+func (u *NewUser) Valid(v *validation.Validation) {
+	if u.NewPassword != u.NewRepassword {
+		_ = v.SetError("NewRepassword", "Passwords do not match")
+	}
 }
 
 type UserCertRow struct {
@@ -183,16 +189,8 @@ func (c *ProfileController) Create() {
 		return
 	}
 
-	var lastUser models.User
-	err1 := o.QueryTable("user").OrderBy("-id").One(&lastUser)
-	if err1 == orm.ErrNoRows {
-		lastUser.Id = 0
-	} else if err1 != nil {
-		logs.Error(err1)
-		return
-	}
+	// The database assigns the ID and never reuses one. Sessions and assignments refer to it.
 	newUser := models.User{
-		Id:       lastUser.Id + 1,
 		Login:    user.Login,
 		IsAdmin:  user.IsAdmin,
 		Name:     user.Name,
@@ -209,11 +207,13 @@ func (c *ProfileController) Create() {
 		if created {
 			logs.Info("New user with login \"" + user.Login + "\" created successfully.")
 			flash.Success(c.T("New user with login \"%s\" created successfully."), user.Login)
-			flash.Store(&c.Controller)
 			models.WriteAuditLog(c.Userinfo.Id, c.Userinfo.Login, "user.create", user.Login, "", c.Ctx.Input.IP())
+		} else {
+			flash.Warning(c.T("A user with the name \"%s\" already exists!"), user.Name)
 		}
 	} else {
 		logs.Error(err)
+		flash.Error("%s", err.Error())
 	}
 
 	flash.Store(&c.Controller)
@@ -292,7 +292,7 @@ func (c *ProfileController) DeleteUser() {
 		return
 	}
 
-	if _, err := o.Delete(&user); err != nil {
+	if err := models.DeleteUser(&user); err != nil {
 		logs.Error("Failed to delete user \""+user.Login+"\" profile:", err)
 		flash.Error(c.T("Failed to delete user \"%s\" profile"), user.Login)
 		c.redirectWithFlash(flash, target)
@@ -314,15 +314,13 @@ func (c *ProfileController) AssignCert() {
 	userID, err := c.GetInt64("userID")
 	if err != nil {
 		flash.Error("%s", c.T("Invalid user ID"))
-		flash.Store(&c.Controller)
-		c.Redirect(c.URLFor("ProfileController.Get"), 302)
+		c.redirectWithFlash(flash, c.URLFor("ProfileController.Get"))
 		return
 	}
 	certName := c.GetString("certName")
 	if !lib.SafeNameRegex.MatchString(certName) {
 		flash.Error("%s", c.T("Invalid certificate name"))
-		flash.Store(&c.Controller)
-		c.Redirect(c.URLFor("ProfileController.Get"), 302)
+		c.redirectWithFlash(flash, c.URLFor("ProfileController.Get"))
 		return
 	}
 	if err := models.AssignCert(userID, certName); err != nil {
@@ -332,8 +330,7 @@ func (c *ProfileController) AssignCert() {
 		flash.Success(c.T("Certificate \"%s\" assigned successfully"), certName)
 		models.WriteAuditLog(c.Userinfo.Id, c.Userinfo.Login, "cert.assign", certName, "", c.Ctx.Input.IP())
 	}
-	flash.Store(&c.Controller)
-	c.Redirect(c.URLFor("ProfileController.Get"), 302)
+	c.redirectWithFlash(flash, c.URLFor("ProfileController.Get"))
 }
 
 func (c *ProfileController) RemoveCert() {
@@ -345,15 +342,13 @@ func (c *ProfileController) RemoveCert() {
 	userID, err := c.GetInt64("userID")
 	if err != nil {
 		flash.Error("%s", c.T("Invalid user ID"))
-		flash.Store(&c.Controller)
-		c.Redirect(c.URLFor("ProfileController.Get"), 302)
+		c.redirectWithFlash(flash, c.URLFor("ProfileController.Get"))
 		return
 	}
 	certName := c.GetString("certName")
 	if !lib.SafeNameRegex.MatchString(certName) {
 		flash.Error("%s", c.T("Invalid certificate name"))
-		flash.Store(&c.Controller)
-		c.Redirect(c.URLFor("ProfileController.Get"), 302)
+		c.redirectWithFlash(flash, c.URLFor("ProfileController.Get"))
 		return
 	}
 	if err := models.RemoveCert(userID, certName); err != nil {
@@ -363,8 +358,7 @@ func (c *ProfileController) RemoveCert() {
 		flash.Success(c.T("Certificate \"%s\" removed"), certName)
 		models.WriteAuditLog(c.Userinfo.Id, c.Userinfo.Login, "cert.unassign", certName, "", c.Ctx.Input.IP())
 	}
-	flash.Store(&c.Controller)
-	c.Redirect(c.URLFor("ProfileController.Get"), 302)
+	c.redirectWithFlash(flash, c.URLFor("ProfileController.Get"))
 }
 
 func (c *ProfileController) TransferCert() {
@@ -376,22 +370,19 @@ func (c *ProfileController) TransferCert() {
 	fromUserID, err := c.GetInt64("fromUserID")
 	if err != nil {
 		flash.Error("%s", c.T("Invalid source user ID"))
-		flash.Store(&c.Controller)
-		c.Redirect(c.URLFor("ProfileController.Get"), 302)
+		c.redirectWithFlash(flash, c.URLFor("ProfileController.Get"))
 		return
 	}
 	toUserID, err := c.GetInt64("toUserID")
 	if err != nil {
 		flash.Error("%s", c.T("Invalid target user ID"))
-		flash.Store(&c.Controller)
-		c.Redirect(c.URLFor("ProfileController.Get"), 302)
+		c.redirectWithFlash(flash, c.URLFor("ProfileController.Get"))
 		return
 	}
 	certName := c.GetString("certName")
 	if !lib.SafeNameRegex.MatchString(certName) {
 		flash.Error("%s", c.T("Invalid certificate name"))
-		flash.Store(&c.Controller)
-		c.Redirect(c.URLFor("ProfileController.Get"), 302)
+		c.redirectWithFlash(flash, c.URLFor("ProfileController.Get"))
 		return
 	}
 	if err := models.TransferCert(fromUserID, toUserID, certName); err != nil {
@@ -400,8 +391,7 @@ func (c *ProfileController) TransferCert() {
 	} else {
 		flash.Success(c.T("Certificate \"%s\" transferred successfully"), certName)
 	}
-	flash.Store(&c.Controller)
-	c.Redirect(c.URLFor("ProfileController.Get"), 302)
+	c.redirectWithFlash(flash, c.URLFor("ProfileController.Get"))
 }
 
 func (c *ProfileController) SeedCerts() {
@@ -414,8 +404,7 @@ func (c *ProfileController) SeedCerts() {
 	allCerts, err := lib.ReadCerts(pkiIndex)
 	if err != nil {
 		flash.Error(c.T("Could not read PKI: %s"), err.Error())
-		flash.Store(&c.Controller)
-		c.Redirect(c.URLFor("ProfileController.Get"), 302)
+		c.redirectWithFlash(flash, c.URLFor("ProfileController.Get"))
 		return
 	}
 	var certNames []string
@@ -431,8 +420,7 @@ func (c *ProfileController) SeedCerts() {
 	} else {
 		flash.Success(c.T("Seeded %d assignment(s) from login names"), n)
 	}
-	flash.Store(&c.Controller)
-	c.Redirect(c.URLFor("ProfileController.Get"), 302)
+	c.redirectWithFlash(flash, c.URLFor("ProfileController.Get"))
 }
 
 // @router /profile/edit/:key [post]
@@ -451,6 +439,8 @@ func (c *ProfileController) EditUser() {
 	if err := o.Read(&user); err != nil {
 		logs.Error("Failed to read user \""+user.Name+"\" profile:", err)
 		flash.Error(c.T("Failed to read user \"%s\" profile"), user.Name)
+		flash.Store(&c.Controller)
+		c.List()
 		return
 	}
 
@@ -468,6 +458,8 @@ func (c *ProfileController) EditUser() {
 	if _, err := o.Update(&user); err != nil {
 		logs.Error("Failed to update user \""+user.Name+"\" profile:", err)
 		flash.Error(c.T("Failed to update user \"%s\" profile"), user.Name)
+		flash.Store(&c.Controller)
+		c.List()
 		return
 	}
 

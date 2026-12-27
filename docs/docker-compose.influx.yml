@@ -5,6 +5,7 @@
 # experimental — please report issues.
 # ---------------------------------------------------------------------------
 
+# Before the first start, create the files mounted singly: touch server.conf fw-rules.sh checkpsw.sh
 services:
     openvpn:
         container_name: openvpn

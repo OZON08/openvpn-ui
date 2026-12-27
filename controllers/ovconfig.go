@@ -161,20 +161,17 @@ func saveServerConfig(tplPath string, previous, cfg config.Config, destPath stri
 	if err != nil {
 		return err
 	}
+	rendered, err := config.GetText(string(tpl), cfg)
+	if err != nil {
+		return err
+	}
+	// Former settings may no longer pass validation. Without their render, more lines count as hand-added.
 	previousText, err := config.GetText(string(tpl), previous)
 	if err != nil {
-		return err
+		logs.Warning(err)
 	}
-	if err := config.SaveToFile(tplPath, cfg, destPath); err != nil {
-		return err
+	if kept := lib.HandLines(rendered, previousText, string(current)); kept != "" {
+		rendered += "\n" + lib.HandLinesHeader + "\n" + kept + "\n"
 	}
-	rendered, err := os.ReadFile(destPath)
-	if err != nil {
-		return err
-	}
-	kept := lib.HandLines(string(rendered), previousText, string(current))
-	if kept == "" {
-		return nil
-	}
-	return lib.WritePrivateFile(destPath, string(rendered)+"\n"+lib.HandLinesHeader+"\n"+kept+"\n")
+	return lib.WritePrivateFile(destPath, rendered)
 }

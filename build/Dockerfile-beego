@@ -16,7 +16,7 @@ RUN go install github.com/beego/bee/v2@v2.3.0
 
 # Setting working directory to /app and getting qrencode from github
 WORKDIR /app
-RUN git clone --depth 1 --branch v0.2.0 https://github.com/OZON08/qrencode
+RUN git clone --depth 1 --branch v0.2.1 https://github.com/OZON08/qrencode
 
 # Set the working directory to /
 WORKDIR /

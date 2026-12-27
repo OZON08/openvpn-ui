@@ -42,6 +42,9 @@ type Details struct {
 	TFAName          string
 }
 
+// dynamicPool replaces the address of a certificate without a static one.
+const dynamicPool = "dynamic.pool"
+
 // Input validation regexes — allowlist approach
 var (
 	SafeNameRegex   = regexp.MustCompile(`^[a-zA-Z0-9._-]+$`)
@@ -215,7 +218,7 @@ func CreateCertificate(name string, staticip string, passphrase string, expireda
 	Dump(certs)
 
 	if !haveip {
-		staticip = "dynamic.pool"
+		staticip = dynamicPool
 	}
 
 	// Build script arguments — passed as separate args, not through shell string interpolation
@@ -298,6 +301,13 @@ func BurnCertificate(CN string, serial string, tfaname string) error {
 func RenewCertificate(name string, localip string, serial string, tfaname string) error {
 	if !SafeNameRegex.MatchString(name) {
 		return errors.New("invalid certificate name")
+	}
+	// renew.sh writes both values into index.txt
+	if localip != "" && localip != dynamicPool && net.ParseIP(localip) == nil {
+		return errors.New("invalid IP address")
+	}
+	if tfaname != "" && !safeTextRegex.MatchString(tfaname) {
+		return errors.New("invalid 2FA name")
 	}
 	if !safeTextRegex.MatchString(serial) {
 		return errors.New("invalid serial")
