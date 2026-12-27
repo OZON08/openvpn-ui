@@ -27,12 +27,14 @@
       {{template "common/alert.html" .}}
 
       <form action="{{urlfor "LoginController.Login"}}" method="post">
+        <label for="login">{{t $.Lang "Login"}}</label>
         <div class="input-group mb-3">
-          <input type="text" class="form-control" name="login" placeholder="{{t $.Lang "Login"}}">
+          <input type="text" class="form-control" id="login" name="login" autocomplete="username">
           <div class="input-group-append"><div class="input-group-text"><span class="fas fa-user"></span></div></div>
         </div>
+        <label for="password">{{t $.Lang "Password"}}</label>
         <div class="input-group mb-3">
-          <input type="password" class="form-control" name="password" placeholder="{{t $.Lang "Password"}}">
+          <input type="password" class="form-control" id="password" name="password" autocomplete="current-password">
           <div class="input-group-append"><div class="input-group-text"><span class="fas fa-lock"></span></div></div>
         </div>
         {{ .xsrfdata }}

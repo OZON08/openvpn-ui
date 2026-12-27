@@ -106,7 +106,7 @@
           <div class="card-header">
             <h3 class="card-title">{{t $.Lang "Traffic history —"}} <span id="trafficCN"></span></h3>
             <div class="card-tools">
-              <select id="trafficRange" class="form-control form-control-sm" onchange="loadTrafficHistory()">
+              <select id="trafficRange" aria-label="{{t $.Lang "Time range"}}" class="form-control form-control-sm" onchange="loadTrafficHistory()">
                 <option value="7d">{{t $.Lang "Last 7 days"}}</option>
                 <option value="30d" selected>{{t $.Lang "Last 30 days"}}</option>
                 <option value="90d">{{t $.Lang "Last 90 days"}}</option>
@@ -168,9 +168,9 @@
           <div class="card-body">
             <form method="post" action="/monitor/influx">
               {{ .xsrfdata }}
-              <div class="form-group"><label>URL</label><input type="text" class="form-control" name="InfluxURL" value="{{if .InfluxConfig}}{{.InfluxConfig.URL}}{{end}}" placeholder="http://influxdb3:8181"></div>
-              <div class="form-group"><label>{{t $.Lang "Database"}}</label><input type="text" class="form-control" name="InfluxDatabase" value="{{if .InfluxConfig}}{{.InfluxConfig.Database}}{{end}}" placeholder="openvpn"></div>
-              <div class="form-group"><label>Token</label><input type="password" class="form-control" name="InfluxToken" placeholder="{{t $.Lang "leave blank to keep existing"}}"></div>
+              <div class="form-group"><label for="InfluxURL">URL</label><input type="text" class="form-control" id="InfluxURL" name="InfluxURL" value="{{if .InfluxConfig}}{{.InfluxConfig.URL}}{{end}}" placeholder="http://influxdb3:8181"></div>
+              <div class="form-group"><label for="InfluxDatabase">{{t $.Lang "Database"}}</label><input type="text" class="form-control" id="InfluxDatabase" name="InfluxDatabase" value="{{if .InfluxConfig}}{{.InfluxConfig.Database}}{{end}}" placeholder="openvpn"></div>
+              <div class="form-group"><label for="InfluxToken">Token</label><input type="password" class="form-control" id="InfluxToken" name="InfluxToken" placeholder="{{t $.Lang "leave blank to keep existing"}}"></div>
               <button type="submit" class="btn btn-primary">{{t $.Lang "Save"}}</button>
               <p class="text-muted mt-2 mb-0"><small>{{t $.Lang "Saved values take precedence over"}} <code>app.conf</code> {{t $.Lang "/ env vars. The live writer is reconfigured without restart."}}</small></p>
             </form>

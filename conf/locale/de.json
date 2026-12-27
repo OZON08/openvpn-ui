@@ -421,6 +421,7 @@
 "Successfully logged out": "Erfolgreich abgemeldet",
 "TCP or UDP server.": "TCP- oder UDP-Server.",
 "TFAIssuer should have URL format.": "Der 2FA-Aussteller muss im URL-Format angegeben werden.",
+"Time range": "Zeitraum",
 "TLS control channel": "TLS-Kontrollkanal",
 "Target": "Ziel",
 "The Client Organisational Unit of DN Organisation.": "Abteilung des Clients im DN.",

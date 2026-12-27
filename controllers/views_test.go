@@ -85,6 +85,36 @@ func TestPagesStayLocalAndZoomable(t *testing.T) {
 	}
 }
 
+var (
+	formField  = regexp.MustCompile(`(?is)<(?:input|select|textarea)\b[^>]*>`)
+	hiddenType = regexp.MustCompile(`(?i)\btype="(?:hidden|submit|button)"`)
+	fieldID    = regexp.MustCompile(`\bid="([^"]+)"`)
+)
+
+// Screen readers do not announce a placeholder reliably, so each field needs a label.
+func TestFieldsHaveLabels(t *testing.T) {
+	for file, want := range map[string]int{"login.html": 2, "monitor.html": 4} {
+		raw, err := os.ReadFile(filepath.Join("..", "views", file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		page, found := string(raw), 0
+		for _, field := range formField.FindAllString(page, -1) {
+			if hiddenType.MatchString(field) {
+				continue
+			}
+			found++
+			id := fieldID.FindStringSubmatch(field)
+			if !strings.Contains(field, "aria-label=") && (id == nil || !strings.Contains(page, `<label for="`+id[1]+`"`)) {
+				t.Errorf("%s: field without label: %s", file, field)
+			}
+		}
+		if found != want {
+			t.Errorf("%s: found %d fields, want %d", file, found, want)
+		}
+	}
+}
+
 func TestIsVerifiedEmail(t *testing.T) {
 	yes, no := true, false
 	if !isVerifiedEmail(&yes) || isVerifiedEmail(&no) || isVerifiedEmail(nil) {
