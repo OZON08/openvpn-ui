@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.11] - 2026-12-27
+
+### Upgrade notes
+
+- From 0.9.10, only the image changes. `openvpn-server` stays at v0.6.5.
+- Behind a reverse proxy, set `OPENVPN_UI_TRUSTED_PROXIES` to its address. Without it, all users share the login limit, and the audit log shows the address of the proxy.
+- From an earlier version, follow the upgrade notes of 0.9.8 below.
+
 ### Security
 
 - **Limit for failed logins** — after 5 failures, a login is locked for 15 minutes, only for the address the attempts came from. The audit log shows it as `login.locked`. Behind a reverse proxy, set `OPENVPN_UI_TRUSTED_PROXIES`, otherwise all users share its address. See the [README](README.md#limit-for-failed-logins).
