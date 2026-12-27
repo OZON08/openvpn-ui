@@ -899,6 +899,20 @@ For MFA authentication you can use optional `Passphrase` when generating new Cli
 
   </details>
 
+### Limit for failed logins
+
+After 5 wrong passwords for a login, OpenVPN UI refuses this login for 15 minutes, also with the correct password. The lock only applies to the address the attempts came from, so nobody can lock you out from elsewhere. Users who are logged in stay logged in. An address with 20 failures, for any logins, is locked for all logins. With IPv6, a /64 network counts as one address.
+
+The audit log shows a lock as `login.locked`. To remove all locks, restart the container `openvpn-ui`. The login with Google has no limit here, because Google checks the password.
+
+| `app.conf` key | Environment variable | Default | Purpose |
+| --- | --- | --- | --- |
+| `LoginMaxFailures` | `OPENVPN_UI_LOGIN_MAX_FAILURES` | `5` | Failures of a login before the lock. The limit of an address is four times as high. `0` switches both off |
+| `LoginLockMinutes` | `OPENVPN_UI_LOGIN_LOCK_MINUTES` | `15` | Duration of the lock |
+| `TrustedProxies` | `OPENVPN_UI_TRUSTED_PROXIES` | *(empty)* | Addresses or networks of your reverse proxies, separated by commas, such as `172.18.0.5` or `172.18.0.0/16` |
+
+**Behind a reverse proxy** such as nginx, Traefik or Caddy, all attempts come from the address of the proxy. Then somebody else can lock your login. Set `OPENVPN_UI_TRUSTED_PROXIES` to the address of the proxy, and OpenVPN UI uses the address in the header `X-Forwarded-For`. Only list proxies you run: everyone in this list can choose the address that is counted.
+
 ### Authentication with Google APIs (OAuth 2.0)
 Starting from vestion `0.9.5.5` OpenVPN-UI support [OAuth 2.0 authentication with Google APIs](https://developers.google.com/identity/protocols/oauth2).
 

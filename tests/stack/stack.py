@@ -229,6 +229,17 @@ class Stack:
                        and b'template:' not in body, (self.admin.status, self.admin.url))
         self.check('log page has lines', CONNECTED.encode() in self.admin.open('/logs'))
 
+    def check_login_limit(self):
+        guest, statuses = Browser(), []
+        for number in range(6):  # the last one with another forged address
+            guest.opener.addheaders = [('X-Forwarded-For', f'192.0.2.{number}')]
+            guest.open('/login')
+            guest.open('/login', {'login': 'guess', 'password': 'wrong'})
+            statuses.append(guest.status)
+        self.check('login is locked after five failures', statuses == [200] * 4 + [429] * 2, statuses)
+        self.check('other logins are not locked', Browser('admin').url.endswith('/'))
+        self.check('audit log shows the lock', b'login.locked' in self.admin.open('/auditlog'))
+
     def check_access(self):
         for name in ('alice', 'bob', 'bob2'):
             body = self.create_certificate(name)
@@ -297,6 +308,7 @@ class Stack:
             self.prepare()
             self.start()
             self.check_pages()
+            self.check_login_limit()
             self.check_access()
             self.check_revocation()
             self.check_server_config()
