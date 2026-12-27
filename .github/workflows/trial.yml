@@ -1,0 +1,75 @@
+name: Trial for the security rebuilds
+
+on:
+  push:
+    branches:
+      - feat/security-rebuilds
+
+permissions:
+  contents: read
+
+env:
+  UI_IMAGE: ozon08/openvpn-ui@sha256:354e603486d0923bd936604dafa1fea14ef87775e7a1804c697f16394694930f
+  SERVER_IMAGE: ozon08/openvpn-server@sha256:f61776917dd72d8c37c6f0e81c68ee9cd0823da3cd1b3abe21bdb6c97c332817
+
+jobs:
+  stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: OZON08/openvpn-server
+          ref: v0.6.4
+          path: openvpn-server
+      - run: ls -l /dev/net/tun
+      - run: python3 tests/stack/stack.py "$RUNNER_TEMP/stack" "$PWD/openvpn-server"
+
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Scan both images for all architectures
+        run: |
+          docker volume create trivy >/dev/null
+          for image in "$UI_IMAGE" "$SERVER_IMAGE"; do
+            for platform in linux/amd64 linux/arm64 linux/arm/v7; do
+              echo "== $image $platform"
+              docker run --rm -v trivy:/root/.cache aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+                image -q --platform "$platform" --scanners vuln --ignore-unfixed --severity MEDIUM,HIGH,CRITICAL --format json "$image" |
+                jq -c '[.Results[]? | {Target, Type, findings: (.Vulnerabilities // [] | length)}]'
+            done
+          done
+
+  arm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
+      - name: Start the programs of the ARM images
+        run: |
+          for platform in linux/arm64 linux/arm/v7; do
+            echo "== $platform"
+            docker run --rm --platform "$platform" --entrypoint openvpn "$SERVER_IMAGE" --version | head -1
+            docker run -d --name ui --platform "$platform" -e OPENVPN_ADMIN_USERNAME=admin -e OPENVPN_ADMIN_PASSWORD=Stack-Test-Passw0rd -p 127.0.0.1:18080:8080 "$UI_IMAGE"
+            for i in $(seq 60); do curl -fsS -o /dev/null http://127.0.0.1:18080/login 2>/dev/null && break; sleep 2; done
+            curl -fsS -o /dev/null -w 'login page: %{http_code}\n' http://127.0.0.1:18080/login || { docker logs --tail 20 ui; exit 1; }
+            docker rm -f ui >/dev/null
+          done
+
+  promote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Point the tag candidate to the released digests
+        run: |
+          for image in "$UI_IMAGE" "$SERVER_IMAGE"; do
+            docker buildx imagetools create -t "${image%@*}:candidate" "$image" || echo "FAILED $image"
+            docker buildx imagetools inspect "${image%@*}:candidate" --format '{{json .Manifest.Digest}}' || true
+          done
