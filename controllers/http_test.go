@@ -63,6 +63,7 @@ type browser struct {
 	t       *testing.T
 	cookies map[string]*http.Cookie
 	token   string
+	address string // of the client, if a test needs its own
 }
 
 func (b *browser) do(method, path string, form url.Values) *httptest.ResponseRecorder {
@@ -77,6 +78,9 @@ func (b *browser) do(method, path string, form url.Values) *httptest.ResponseRec
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	for _, c := range b.cookies {
 		r.AddCookie(c)
+	}
+	if b.address != "" {
+		r.RemoteAddr = b.address + ":1234"
 	}
 	w := httptest.NewRecorder()
 	web.BeeApp.Handlers.ServeHTTP(w, r)
@@ -252,6 +256,42 @@ func TestStartPageShowsTheVersionOfTheServerImage(t *testing.T) {
 		if shown == nil || shown[1] != tc.want {
 			t.Errorf("%s: got %q, want %q", tc.name, shown, tc.want)
 		}
+	}
+}
+
+func TestLoginIsLockedAfterFiveFailures(t *testing.T) {
+	must(lib.LoadTranslations("../conf/locale"))
+	addUser(t, "lock-user", false)
+	b := &browser{t: t, address: "198.51.100.1", cookies: map[string]*http.Cookie{"lang": {Name: "lang", Value: "de"}}}
+	b.do(http.MethodGet, "/login", nil)
+	try := func(password string) *httptest.ResponseRecorder {
+		return b.do(http.MethodPost, "/login", url.Values{"login": {"lock-user"}, "password": {password}})
+	}
+	for i := range 4 {
+		if w := try("wrong"); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "Passwort ist falsch") {
+			t.Fatalf("failure %d: status %d", i+1, w.Code)
+		}
+	}
+	for _, password := range []string{"wrong", testPassword} {
+		w := try(password)
+		if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") == "" {
+			t.Errorf("password %s: status %d, Retry-After %q", password, w.Code, w.Header().Get("Retry-After"))
+		}
+		if want := "Zu viele falsche Anmeldungen. Versuchen Sie es in 15 min erneut."; strings.Count(w.Body.String(), want) != 1 {
+			t.Errorf("password %s: the page does not show %q once", password, want)
+		}
+	}
+	var entries []*models.AuditLog
+	if _, err := orm.NewOrm().QueryTable("audit_log").Filter("Action", "login.locked").All(&entries); err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Target != "lock-user" || entries[0].IPAddr != "198.51.100.1" {
+		t.Errorf("audit log: %+v", entries)
+	}
+
+	b.address = "198.51.100.2"
+	if w := try(testPassword); w.Code != http.StatusSeeOther {
+		t.Errorf("another address is locked as well: status %d", w.Code)
 	}
 }
 

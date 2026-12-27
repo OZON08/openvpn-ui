@@ -463,6 +463,7 @@
 "This will prevent clients from connecting using their current certificates!": "Clients können sich dann mit ihren aktuellen Zertifikaten nicht mehr verbinden!",
 "Time (UTC)": "Zeit (UTC)",
 "To User": "An Benutzer",
+"Too many failed logins. Try again in %d min.": "Zu viele falsche Anmeldungen. Versuchen Sie es in %d min erneut.",
 "Total KB In": "KB ein gesamt",
 "Total KB Out": "KB aus gesamt",
 "Traffic history —": "Verlauf des Datenverkehrs –",

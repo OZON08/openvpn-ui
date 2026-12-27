@@ -5,8 +5,12 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"log"
+	"math"
+	"net/http"
 	"os"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/beego/beego/v2/core/logs"
@@ -72,6 +76,27 @@ type LoginController struct {
 	BaseController
 }
 
+// loginLimiter is created at the first login, when the configuration is loaded.
+var loginLimiter = sync.OnceValue(func() *lib.LoginLimiter {
+	minutes := web.AppConfig.DefaultInt("LoginLockMinutes", 15)
+	if minutes < 1 {
+		minutes = 15
+	}
+	return lib.NewLoginLimiter(web.AppConfig.DefaultInt("LoginMaxFailures", 5), time.Duration(minutes)*time.Minute,
+		web.AppConfig.DefaultString("TrustedProxies", ""))
+})
+
+func (c *LoginController) showLocked(wait time.Duration) {
+	c.Ctx.Output.Header("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
+	c.Ctx.Output.SetStatus(http.StatusTooManyRequests)
+	flash := web.NewFlash()
+	flash.Warning(c.T("Too many failed logins. Try again in %d min."), int(math.Ceil(wait.Minutes())))
+	flash.Store(&c.Controller)
+	if err := c.Render(); err != nil { // Beego does not render the page itself if a status is set
+		logs.Error(err)
+	}
+}
+
 func (c *LoginController) Login() {
 	if c.IsLogin {
 		c.Ctx.Redirect(302, c.URLFor("MainController.Get"))
@@ -93,13 +118,26 @@ func (c *LoginController) Login() {
 		flash.Store(&c.Controller)
 		return
 	}
+	limiter := loginLimiter()
+	address := limiter.Address(c.Ctx.Request)
+	if wait := limiter.Begin(address, login); wait > 0 {
+		c.showLocked(wait)
+		return
+	}
 	user, err := lib.Authenticate(login, password, authType)
 
 	if err != nil {
+		if wait := limiter.Remaining(address, login); wait > 0 {
+			logs.Warn("Login locked for %s after too many failures. If this is the address of a reverse proxy, set OPENVPN_UI_TRUSTED_PROXIES.", address)
+			models.WriteAuditLog(0, "", "login.locked", login[:min(len(login), 64)], "", address)
+			c.showLocked(wait)
+			return
+		}
 		flash.Warning("%s", c.T(err.Error()))
 		flash.Store(&c.Controller)
 		return
 	}
+	limiter.Succeed(address, login)
 	user.Lastlogintime = time.Now()
 	err = user.Update("Lastlogintime")
 	if err != nil {

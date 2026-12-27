@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **Limit for failed logins** — after 5 failures, a login is locked for 15 minutes, only for the address the attempts came from. The audit log shows it as `login.locked`. Behind a reverse proxy, set `OPENVPN_UI_TRUSTED_PROXIES`, otherwise all users share its address. See the [README](README.md#limit-for-failed-logins).
+
 ## [0.9.10] - 2026-12-27
 
 ### Upgrade notes
