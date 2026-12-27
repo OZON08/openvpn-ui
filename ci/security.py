@@ -1,13 +1,17 @@
 """Decides what the nightly run does with the findings of ci/scan/scan.sh.
 
 Usage:
-  security.py decide REPORTS CHANGED   print none, rebuild, patch or issue; CHANGED lists the files
-                                       that changed on main since the release tag
+  security.py decide REPORTS CHANGED VERSION AUTHOR
+                                       print none, rebuild, patch, issue or unpublished; CHANGED lists the
+                                       files that changed on main since the release tag, VERSION and AUTHOR
+                                       are the version of this tag and the author of its commit
   security.py check OLD NEW            exit code 1 if the candidate NEW must not replace OLD
   security.py list REPORTS             print the findings as a Markdown list
+  security.py go-version DOCKERFILE    print the Go version that builds the image
 REPORTS, OLD and NEW are directories written by scan.sh.
 """
 import json
+import re
 import sys
 from pathlib import Path
 from typing import NamedTuple
@@ -16,6 +20,9 @@ from typing import NamedTuple
 DEPENDENCIES = ('go.mod', 'go.sum', 'vendor/', 'Dockerfile.ci', 'build/Dockerfile')
 # ... and may also hold changes that are not part of the image
 NOT_IN_IMAGE = ('.github/', 'ci/', 'dev/', 'docs/', 'tests/', '.gitignore', '.dockerignore', 'LICENSE')
+
+
+BOT = 'github-actions[bot]'  # author of the patch releases, see nightly.yml
 
 
 class Finding(NamedTuple):
@@ -42,6 +49,21 @@ def findings(reports):
     return found
 
 
+def version(reports):
+    versions = {report['Metadata']['ImageConfig']['config']['Labels']['org.opencontainers.image.version']
+                for report in reports}
+    if len(versions) != 1:
+        raise ValueError(f'the image has no clear version: {versions}')
+    return versions.pop()
+
+
+def go_version(dockerfile):
+    versions = set(re.findall(r'^FROM golang:([0-9.]+)', dockerfile, re.MULTILINE))
+    if len(versions) != 1:
+        raise ValueError(f'the Dockerfile has no clear Go version: {versions}')
+    return versions.pop()
+
+
 def is_dependency(path):
     return path in DEPENDENCIES or path.startswith('vendor/')
 
@@ -50,7 +72,10 @@ def is_in_image(path):
     return not (path.startswith(NOT_IN_IMAGE) or ('/' not in path and path.endswith('.md')))
 
 
-def decide(found, changed):
+def decide(found, changed, published=True, by_bot=False):
+    if not published:
+        # The tag of a patch release is pushed after its tests, so only its promotion is missing
+        return 'rebuild' if by_bot else 'unpublished'
     if not found:
         return 'none'
     kinds = {finding.kind for finding in found}
@@ -73,13 +98,18 @@ def listing(found):
             for (kind, target, package), cves in groups.items()]
 
 
+def read(directory):
+    return [json.loads(path.read_text()) for path in sorted(Path(directory).glob('*.json'))]
+
+
 def load(directory):
-    return findings([json.loads(path.read_text()) for path in sorted(Path(directory).glob('*.json'))])
+    return findings(read(directory))
 
 
 def main(command, *args):
     if command == 'decide':
-        print(decide(load(args[0]), Path(args[1]).read_text().split()))
+        reports, (changed, released, author) = read(args[0]), args[1:]
+        print(decide(findings(reports), Path(changed).read_text().split(), version(reports) == released, author == BOT))
     elif command == 'check':
         old, new = map(load, args)
         print(f'{len(old)} findings before, {len(new)} in the candidate')
@@ -87,6 +117,8 @@ def main(command, *args):
     elif command == 'list':
         for line in listing(load(args[0])):
             print(line)
+    elif command == 'go-version':
+        print(go_version(Path(args[0]).read_text()))
     else:
         raise SystemExit(__doc__)
     return 0

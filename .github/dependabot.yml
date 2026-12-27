@@ -10,6 +10,10 @@ updates:
       go-modules:
         patterns:
           - "*"
+      go-security: # one pull request, because the check for vulnerabilities needs all fixes
+        applies-to: security-updates
+        patterns:
+          - "*"
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

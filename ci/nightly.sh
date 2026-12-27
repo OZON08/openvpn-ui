@@ -14,7 +14,8 @@ for IMAGE in openvpn-ui openvpn-server; do
   ci/scan/scan.sh "ozon08/$IMAGE:latest" "$REPORTS/$IMAGE-scan"
   # Three dots: the tag of a patch release is not on main, so compare with the commit it was built from
   git -C "$REPO" diff --name-only "v$VERSION...HEAD" > "$REPORTS/$IMAGE-changed.txt"
-  ACTION=$(python3 ci/security.py decide "$REPORTS/$IMAGE-scan" "$REPORTS/$IMAGE-changed.txt")
+  AUTHOR=$(git -C "$REPO" log -1 --format=%an "v$VERSION")
+  ACTION=$(python3 ci/security.py decide "$REPORTS/$IMAGE-scan" "$REPORTS/$IMAGE-changed.txt" "$VERSION" "$AUTHOR")
   [ "$ACTION" != none ] || [ "${FORCE:-}" != true ] || ACTION=rebuild
   python3 ci/security.py list "$REPORTS/$IMAGE-scan" > "$REPORTS/$IMAGE.md"
   if [ -s "$REPORTS/$IMAGE.md" ]; then

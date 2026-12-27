@@ -14,6 +14,7 @@ class ReasonsTest(unittest.TestCase):
         for results, actions, publish, found, expected in (
             (['failure', 'skipped'], ['', ''], False, '', 'failed'),
             (['success', 'cancelled'], ['rebuild', 'none'], True, '', 'failed'),
+            (['success'], ['unpublished', 'none'], True, '', 'no image'),
             (['failure'], ['rebuild', 'none'], False, '- `curl` (alpine)', 'failed'),  # no fix is ready
             (['success'], ['issue', 'none'], True, '- CVE-2 (go)', 'dependency'),
             (['success'], ['rebuild', 'none'], True, '- CVE-1 (alpine)\n- CVE-2 (go)', 'dependency'),

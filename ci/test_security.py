@@ -1,6 +1,6 @@
 import unittest
 
-from security import Finding, candidate_ok, decide, findings, listing
+from security import Finding, candidate_ok, decide, findings, go_version, listing, version
 
 APK = Finding('alpine', 'os', 'busybox', 'CVE-1')
 GO = Finding('go', 'openvpn-ui', 'stdlib', 'CVE-2')
@@ -35,6 +35,37 @@ class DecideTest(unittest.TestCase):
         ):
             with self.subTest(found=found, changed=changed):
                 self.assertEqual(decide(found, changed), expected)
+
+
+    def test_release_without_image(self):
+        for found, by_bot, expected in (
+            ({GO}, True, 'rebuild'),  # the tests of a patch passed before its tag was pushed
+            (set(), True, 'rebuild'),
+            ({APK}, False, 'unpublished'),  # the tests of the release may have failed
+            (set(), False, 'unpublished'),
+        ):
+            with self.subTest(found=found, by_bot=by_bot):
+                self.assertEqual(decide(found, [], published=False, by_bot=by_bot), expected)
+
+
+class VersionTest(unittest.TestCase):
+    @staticmethod
+    def report(label):
+        return {'Metadata': {'ImageConfig': {'config': {'Labels': {'org.opencontainers.image.version': label}}}}}
+
+    def test_version_of_the_image(self):
+        self.assertEqual(version([self.report('0.9.8'), self.report('0.9.8')]), '0.9.8')
+
+    def test_unknown_version_is_an_error(self):
+        for reports in ([], [{}], [self.report('0.9.8'), self.report('0.9.7')]):
+            with self.subTest(reports=reports), self.assertRaises((ValueError, KeyError)):
+                version(reports)
+
+    def test_go_version_of_the_image(self):
+        self.assertEqual(go_version('# x\nFROM golang:1.27.6-alpine AS builder\nFROM golang:1.27.6-alpine AS b\n'), '1.27.6')
+        for text in ('FROM alpine:3', 'FROM golang:1.27.6-alpine\nFROM golang:1.27.5-alpine'):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                go_version(text)
 
 
 class CandidateTest(unittest.TestCase):

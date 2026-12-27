@@ -39,10 +39,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # Dependabot updates Go in the Dockerfile only, and this version builds the image
+      - name: Find the Go version of the image
+        id: go
+        run: echo "version=$(python3 ci/security.py go-version Dockerfile.ci)" >> "$GITHUB_OUTPUT"
+
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: go.mod
+          go-version: ${{ steps.go.outputs.version }}
 
       - name: Look for known vulnerabilities in called code
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
