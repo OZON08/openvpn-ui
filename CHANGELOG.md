@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+
+- **Released images get security fixes at night** — a scan finds known vulnerabilities, and a rebuilt image is published only after it passed the tests. Use the tag `0.9` to get these fixes, see the [README](README.md#image-tags-and-security-updates).
+- **Releases are tested before they are published** — with the Go tests, a scan, and real VPN clients.
+
+### Fixed
+
+- **Image names in the README** — `docker pull` refused the upper case letters.
+
 ## [0.9.8] - 2026-12-27
 
 ### Upgrade notes

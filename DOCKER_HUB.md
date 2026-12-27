@@ -65,7 +65,7 @@ version: "3.5"
 services:
   openvpn:
     container_name: openvpn
-    image: ozon08/openvpn-server:latest
+    image: ozon08/openvpn-server:0.6
     ports:
       - "1194:1194/udp"
     environment:
@@ -91,7 +91,7 @@ services:
 
   openvpn-ui:
     container_name: openvpn-ui
-    image: ozon08/openvpn-ui:latest
+    image: ozon08/openvpn-ui:0.9
     environment:
       - OPENVPN_ADMIN_USERNAME=admin
       - OPENVPN_ADMIN_PASSWORD=changeme
@@ -134,7 +134,7 @@ docker run \
   -e OPENVPN_ADMIN_USERNAME='admin' \
   -e OPENVPN_ADMIN_PASSWORD='changeme' \
   -p 8080:8080/tcp \
-  ozon08/openvpn-ui:latest
+  ozon08/openvpn-ui:0.9
 ```
 
 ## Environment Variables
@@ -162,7 +162,7 @@ After the first start:
 ## Upgrade
 
 ```shell
-docker pull ozon08/openvpn-ui:latest
+docker pull ozon08/openvpn-ui:0.9
 docker rm openvpn-ui --force
 docker compose up -d
 ```
