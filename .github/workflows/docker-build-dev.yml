@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+  # Starts a build by hand, for example when GitHub misses a push
+  workflow_dispatch:
 
 jobs:
   build:
