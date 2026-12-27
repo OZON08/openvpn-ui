@@ -110,7 +110,7 @@
 
             <div class="custom-control custom-checkbox form-group {{if field_error_exist .validation "IsAdmin" }}has-error{{end}}">
               <input class="custom-control-input custom-control-input-danger" type="checkbox" id="isadmin" name="IsAdmin">
-              <label for="isadmin" class="custom-control-label" style="color: #dd4b39;">{{t $.Lang "This user is Admin."}}</label> <span class="text-muted"> 
+              <label for="isadmin" class="custom-control-label" style="color: var(--v097-danger-text);">{{t $.Lang "This user is Admin."}}</label> <span class="text-muted"> 
                 &nbsp; {{t $.Lang "Not Admins can maintain Certificates, view Logs and Connections. Server configuration and User management is not accessible."}}</span>
             </div>
 
@@ -194,9 +194,9 @@
                   </td>
                   <td>
                     {{ if .IsAdmin }}
-                    <i class="fa fa-fw fa-check-circle" style="color: #00a65a; font-size: 17px;" ></i>
+                    <i class="fa fa-fw fa-check-circle" style="color: var(--v097-success-text); font-size: 17px;" ></i>
                     {{ else }}
-                    <i class="fa fa-fw fa-minus-circle" style="color: #dd4b39; font-size: 17px;" ></i>
+                    <i class="fa fa-fw fa-minus-circle" style="color: var(--v097-danger-text); font-size: 17px;" ></i>
                     {{ end }}
                   </td>
                     <td>
