@@ -14,7 +14,7 @@ on:
         type: string
         required: true
       version:
-        description: Version without v, for example 0.9.8
+        description: Version without v, for example 0.9.9
         type: string
         required: true
       publish:

@@ -7,9 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.9] - 2026-12-27
+
+### Upgrade notes
+
+- From 0.9.8, only the image changes. `openvpn-server` stays at v0.6.4.
+- From an earlier version, follow the upgrade notes of 0.9.8 below.
+
 ### Security
 
-- **Released images get security fixes at night** — a scan finds known vulnerabilities, and a rebuilt image is published only after it passed the tests. Use the tag `0.9` to get these fixes, see the [README](README.md#image-tags-and-security-updates).
+- **Released images are scanned at night** — for known vulnerabilities. If there is a fix, a new image is built and tested. Publishing it automatically is not switched on yet, see the [README](README.md#image-tags-and-security-updates).
+- **Dependencies updated** — `go-sqlite3` v1.14.55, `golang.org/x/oauth2` v0.38.0, `google.golang.org/api` v0.319.0, `google.golang.org/grpc` v1.86.0 and `gosigar` v1.3.134.
 - **Releases are tested before they are published** — with the Go tests, a scan, and real VPN clients.
 
 ### Fixed
