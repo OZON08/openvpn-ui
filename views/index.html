@@ -244,6 +244,8 @@
         <div class="info-box-content">
           <span class="info-box-text">{{t $.Lang "OpenVPN version:"}}</span>
           <span class="info-box-number3">{{ .ovversion }}</span>
+          <span class="info-box-text">{{t $.Lang "Server image version:"}}</span>
+          <span class="info-box-number3">{{ or .serverversion (t $.Lang "unknown") }}</span>
         </div>
       </div>
     </div>
