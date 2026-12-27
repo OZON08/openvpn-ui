@@ -3,6 +3,7 @@ package controllers
 import (
 	"math"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -41,7 +42,7 @@ func contrast(a, b string) float64 {
 }
 
 // WCAG 1.4.3 asks for 4.5:1.
-func TestMainColorIsReadable(t *testing.T) {
+func TestColorsAreReadable(t *testing.T) {
 	raw, err := os.ReadFile("../static/css/v097-custom.css")
 	if err != nil {
 		t.Fatal(err)
@@ -54,8 +55,18 @@ func TestMainColorIsReadable(t *testing.T) {
 	}
 	for theme, colors := range themes {
 		for _, pair := range [][2]string{
-			{"white", "accent"}, {"white", "accent-hover"}, {"accent-text", "surface"}, {"accent-text", "bg"},
+			{"white", "accent"}, {"white", "accent-hover"}, {"white", "success"}, {"white", "success-hover"},
+			{"white", "danger"}, {"white", "danger-hover"}, {"white", "info"}, {"white", "info-hover"},
+			{"white", "amber"}, {"white", "amber-hover"}, {"white", "pink"}, {"white", "pink-hover"},
+			{"on-warning", "warning"}, {"on-warning", "warning-hover"},
+			{"text-mute", "surface"}, {"text-mute", "surface-2"}, {"text-mute", "bg"},
+			{"accent-text", "surface"}, {"accent-text", "surface-2"}, {"accent-text", "bg"},
+			{"success-text", "surface"}, {"warning-text", "surface"}, {"danger-text", "surface"},
 		} {
+			if colors[pair[0]] == "" || colors[pair[1]] == "" {
+				t.Errorf("%s: %s or %s is not defined", theme, pair[0], pair[1])
+				continue
+			}
 			if got := contrast(colors[pair[0]], colors[pair[1]]); got < 4.5 {
 				t.Errorf("%s: %s on %s has a contrast of %.2f", theme, pair[0], pair[1], got)
 			}
@@ -63,5 +74,24 @@ func TestMainColorIsReadable(t *testing.T) {
 	}
 	if regexp.MustCompile(`[ {]color: var\(--v097-accent-hover\)`).MatchString(rules) {
 		t.Error("accent-hover is a background, use accent-text for text")
+	}
+}
+
+var fixedTextColor = regexp.MustCompile(`style="(?:[^"]*;)?\s*color:\s*(?:#|grey)[^"]*"`)
+
+// A fixed color fits only one of the two themes.
+func TestViewsUseTheColorsOfTheTheme(t *testing.T) {
+	files, err := filepath.Glob("../views/*.html")
+	if err != nil || len(files) == 0 {
+		t.Fatal("no views found", err)
+	}
+	for _, file := range files {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if found := fixedTextColor.FindAllString(string(raw), -1); len(found) > 0 {
+			t.Errorf("%s: %d fixed text colors, for example %s", file, len(found), found[0])
+		}
 	}
 }

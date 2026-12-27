@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Light and dark on the login page** — it was always dark. It now follows the operating system or your choice, like the other pages.
 - **Theme after a change of the language** — a click on DE or EN switched the dark theme off.
 - **Messages in the light theme** — warnings, errors and the version were hard to read.
-- **Contrast of buttons, menu, tabs and badges** — the main color is slightly darker, and its text is readable in the light theme.
+- **Contrast in both themes** — text on buttons, tiles and badges, links, the menu and hints have a contrast of at least 4.5:1. Orange buttons have dark text now.
 - **Login message in German** — a wrong password was reported in English.
 - **Monitor with status version 3** — it showed no clients, because OpenVPN separates the columns of this version by tabs.
 - **Labels on the login page and in the monitor** — screen readers now announce each field, and the labels stay visible while typing.
