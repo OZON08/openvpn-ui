@@ -68,7 +68,8 @@ const views = [
     mark: [`${row('The-Mad-Hatter')} form[action*="/revoke/"] button`, `${row('White-Rabbit')} form[action*="/burn/"] button`] },
   { file: 'Restart', path: '/certificates', part: ['.card:has(form[action$="/restart"])'] },
   { file: 'Monitor', path: '/monitor', second: true },
-  { file: 'Logs', path: '/logs', open: page => page.$eval('#Logs', log => { log.scrollTop = log.scrollHeight; }) },
+  // The first lines of the log name the kernel of this computer
+  { file: 'Logs', path: '/logs', open: page => page.$eval('.ace_editor', log => ace.edit(log).scrollToLine(Infinity)) },
   { file: 'Config', path: '/settings' },
   { file: 'Server-config', path: '/ov/config' },
   { file: 'Server-config-edit', path: '/ov/config', open: openDialog('#config-view-modal') },
