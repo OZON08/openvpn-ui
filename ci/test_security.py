@@ -1,6 +1,12 @@
+import contextlib
+import io
+import json
+import re
+import tempfile
 import unittest
+from pathlib import Path
 
-from security import Finding, candidate_ok, decide, findings, go_version, listing, version
+from security import Finding, candidate_ok, decide, findings, go_version, listing, main, version
 
 APK = Finding('alpine', 'os', 'busybox', 'CVE-1')
 GO = Finding('go', 'openvpn-ui', 'stdlib', 'CVE-2')
@@ -66,6 +72,27 @@ class VersionTest(unittest.TestCase):
         for text in ('FROM alpine:3', 'FROM golang:1.27.6-alpine\nFROM golang:1.27.5-alpine'):
             with self.subTest(text=text), self.assertRaises(ValueError):
                 go_version(text)
+
+
+class BaseImageTest(unittest.TestCase):
+    def test_each_base_image_has_a_version(self):
+        # Dependabot only updates a version, and "latest" could change Alpine in a rebuild
+        dockerfile = (Path(__file__).resolve().parent.parent / 'Dockerfile.ci').read_text()
+        for image in re.findall(r'^FROM (\S+)', dockerfile, re.MULTILINE):
+            self.assertRegex(image, r':\d')
+
+    @staticmethod
+    def list(system):
+        with tempfile.TemporaryDirectory() as reports, contextlib.redirect_stdout(io.StringIO()) as output:
+            for name in ('amd64', 'arm64'):
+                Path(reports, f'{name}.json').write_text(json.dumps({**CLEAN, 'Metadata': {'OS': system}}))
+            main('list', reports)
+        return output.getvalue()
+
+    def test_an_alpine_without_support_is_not_clean(self):
+        self.assertEqual(self.list({'Family': 'alpine', 'Name': '3.25.1'}), '')
+        self.assertEqual(self.list({'Family': 'alpine', 'Name': '3.18.12', 'EOSL': True}),
+                         '- Alpine 3.18.12 (end of life)\n')
 
 
 class CandidateTest(unittest.TestCase):

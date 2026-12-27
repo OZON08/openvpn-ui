@@ -37,9 +37,10 @@ on:
 permissions:
   contents: read
 
+# With the default queue, a third run would cancel the waiting one, for example a release
 concurrency:
   group: publish-${{ inputs.image }}
-  cancel-in-progress: false
+  queue: max
 
 env:
   REPOSITORY: ozon08/${{ inputs.image }}

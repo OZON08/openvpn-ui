@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **Alpine fixes do not wait for a broken Go update** — if a patch release fails its tests, the nightly run rebuilds the current release with the Alpine fixes.
+- **Alpine version is fixed to 3.25** — a new Alpine version now goes through the tests of a pull request first. The nightly run reports an Alpine version that gets no more security fixes.
+
 ## [0.9.9] - 2026-12-27
 
 ### Upgrade notes
