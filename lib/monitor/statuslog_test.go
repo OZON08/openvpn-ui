@@ -143,6 +143,30 @@ func TestParseStatusLog_V3(t *testing.T) {
 	}
 }
 
+// status-version 3 separates the columns by tabs, so a name can contain a comma.
+func TestParseStatusLog_V3Tabs(t *testing.T) {
+	clients, err := ParseStatusLog(testdata("v3-tabs.log"))
+	if err != nil {
+		t.Fatalf("ParseStatusLog: %v", err)
+	}
+	if len(clients) != 2 {
+		t.Fatalf("expected 2 clients, got %d: %+v", len(clients), clients)
+	}
+	got := map[string]StatusClient{}
+	for _, c := range clients {
+		got[c.CommonName] = c
+	}
+	since := time.Unix(1781946000, 0).UTC()
+	for _, want := range []StatusClient{
+		{CommonName: "erin", RealIP: "203.0.113.10", RealPort: "50001", BytesReceived: 100, BytesSent: 200, ConnectedAt: since, VirtualIP: "10.8.0.2"},
+		{CommonName: "frank, laptop", RealIP: "203.0.113.11", RealPort: "50002", BytesReceived: 300, BytesSent: 400, ConnectedAt: since, VirtualIP: "10.8.0.3"},
+	} {
+		if got[want.CommonName] != want {
+			t.Errorf("want %+v, got %+v", want, got[want.CommonName])
+		}
+	}
+}
+
 // ---------------------------------------------------------------------------
 // ParseStatusLog — IPv6 real address
 // ---------------------------------------------------------------------------

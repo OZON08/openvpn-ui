@@ -27,7 +27,7 @@ type StatusClient struct {
 	VirtualIP string
 }
 
-// ParseStatusLog reads an OpenVPN status file (v2 or v3 format) and returns
+// ParseStatusLog reads an OpenVPN status file (status-version 1 to 3) and returns
 // the set of currently connected clients. Unknown lines are skipped; the
 // parser is tolerant of timestamp locale differences.
 func ParseStatusLog(path string) ([]StatusClient, error) {
@@ -47,6 +47,7 @@ func ParseStatusLog(path string) ([]StatusClient, error) {
 		if line == "" {
 			continue
 		}
+		fields := splitColumns(line)
 		switch {
 		case line == "OpenVPN CLIENT LIST":
 			section = "client-v2"
@@ -60,25 +61,15 @@ func ParseStatusLog(path string) ([]StatusClient, error) {
 		case line == "END":
 			section = "end"
 			continue
-		case strings.HasPrefix(line, "TITLE,") || strings.HasPrefix(line, "TIME,"):
-			// v3 preamble lines — ignore
+		case fields[0] == "TITLE" || fields[0] == "TIME" || fields[0] == "HEADER":
 			continue
-		case strings.HasPrefix(line, "HEADER,CLIENT_LIST"):
-			section = "client-v3"
-			continue
-		case strings.HasPrefix(line, "HEADER,ROUTING_TABLE"):
-			section = "routing-v3"
-			continue
-		case strings.HasPrefix(line, "HEADER,"):
-			section = "header-other"
-			continue
-		case strings.HasPrefix(line, "CLIENT_LIST,"):
-			if c := parseV3ClientLine(line); c != nil {
+		case fields[0] == "CLIENT_LIST":
+			if c := parseV3ClientLine(fields); c != nil {
 				clients[c.connectionKey()] = c
 			}
 			continue
-		case strings.HasPrefix(line, "ROUTING_TABLE,"):
-			vip, cn, addr := parseV3RoutingLine(line)
+		case fields[0] == "ROUTING_TABLE":
+			vip, cn, addr := parseV3RoutingLine(fields)
 			setVirtualIP(clients, vip, cn, addr)
 			continue
 		}
@@ -109,6 +100,14 @@ func ParseStatusLog(path string) ([]StatusClient, error) {
 		out = append(out, *c)
 	}
 	return out, nil
+}
+
+// splitColumns splits a line at tabs (status-version 3) or commas (1 and 2).
+func splitColumns(line string) []string {
+	if strings.Contains(line, "\t") {
+		return strings.Split(line, "\t")
+	}
+	return strings.Split(line, ",")
 }
 
 // connectionKey identifies one connection. With duplicate-cn a name has several.
@@ -162,8 +161,7 @@ func parseV2RoutingLine(line string) (virtualIP, commonName, realAddress string)
 //   CLIENT_LIST,Common Name,Real Address,Virtual Address,Virtual IPv6 Address,
 //     Bytes Received,Bytes Sent,Connected Since,Connected Since (time_t),
 //     Username,Client ID,Peer ID,Data Channel Cipher
-func parseV3ClientLine(line string) *StatusClient {
-	fields := strings.Split(line, ",")
+func parseV3ClientLine(fields []string) *StatusClient {
 	if len(fields) < 9 {
 		return nil
 	}
@@ -182,8 +180,7 @@ func parseV3ClientLine(line string) *StatusClient {
 
 // parseV3RoutingLine parses:
 //   ROUTING_TABLE,Virtual Address,Common Name,Real Address,Last Ref,Last Ref (time_t)
-func parseV3RoutingLine(line string) (virtualIP, commonName, realAddress string) {
-	fields := strings.Split(line, ",")
+func parseV3RoutingLine(fields []string) (virtualIP, commonName, realAddress string) {
 	if len(fields) < 4 {
 		return "", "", ""
 	}

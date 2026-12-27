@@ -1,0 +1,10 @@
+TITLE	OpenVPN 2.6.20
+TIME	2026-06-20 10:00:00	1781949600
+HEADER	CLIENT_LIST	Common Name	Real Address	Virtual Address	Virtual IPv6 Address	Bytes Received	Bytes Sent	Connected Since	Connected Since (time_t)	Username	Client ID	Peer ID	Data Channel Cipher
+CLIENT_LIST	erin	203.0.113.10:50001	10.8.0.2		100	200	2026-06-20 09:00:00	1781946000	UNDEF	0	0	AES-256-GCM
+CLIENT_LIST	frank, laptop	203.0.113.11:50002			300	400	2026-06-20 09:00:00	1781946000	UNDEF	1	1	AES-256-GCM
+HEADER	ROUTING_TABLE	Virtual Address	Common Name	Real Address	Last Ref	Last Ref (time_t)
+ROUTING_TABLE	10.8.0.2	erin	203.0.113.10:50001	2026-06-20 09:59:00	1781949540
+ROUTING_TABLE	10.8.0.3	frank, laptop	203.0.113.11:50002	2026-06-20 09:59:00	1781949540
+GLOBAL_STATS	Max bcast/mcast queue length	0
+END
