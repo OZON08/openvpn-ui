@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Light and dark on the login page** — it was always dark. It now follows the operating system or your choice, like the other pages.
+- **Theme after a change of the language** — a click on DE or EN switched the dark theme off.
+- **Messages in the light theme** — warnings, errors and the version were hard to read.
 - **Monitor with status version 3** — it showed no clients, because OpenVPN separates the columns of this version by tabs.
 - **Labels on the login page and in the monitor** — screen readers now announce each field, and the labels stay visible while typing.
 - **Image names in the README** — `docker pull` refused the upper case letters.
