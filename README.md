@@ -830,7 +830,7 @@ Certificate revoke won't kill active VPN connections, you'll have to restart the
 
 You can do the same from the `"Maintenance"` page.
 
-After Revoking and Restarting the service, the client will be disconnected and will not be able to connect again with the same certificate. To delete the certificate from the server, you have to press `"Remove"` button.
+After Revoking and Restarting the service, the client will be disconnected and will not be able to connect again with the same certificate. To delete the certificate from the server, you have to press `"Delete"` button.
   </details>
 
 ### Two Factor Authentication (2FA)
@@ -1255,6 +1255,10 @@ Then, if your user have enough privilegies you can Create new profile or manage 
 <img src="https://github.com/OZON08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Login.png" alt="OpenVPN-UI Login screen" width="1000" border="1" />
 
 <img src="https://github.com/OZON08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Home.png" alt="OpenVPN-UI Home screen" width="1000" border="1" />
+
+<img src="https://github.com/OZON08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Home-dark.png" alt="OpenVPN-UI Home screen in the dark theme" width="1000" border="1" />
+
+<img src="https://github.com/OZON08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Monitor.png" alt="OpenVPN-UI Monitor with active and recent sessions" width="1000" border="1" />
 
 <img src="https://github.com/OZON08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Certs.png" alt="OpenVPN-UI Certificates screen" width="1000" border="1" />
 
