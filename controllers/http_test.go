@@ -231,6 +231,30 @@ func TestFailedUserEditIsReported(t *testing.T) {
 	}
 }
 
+func TestStartPageShowsTheVersionOfTheServerImage(t *testing.T) {
+	addUser(t, "version-admin", true)
+	b := loginAs(t, "version-admin")
+	file := filepath.Join(state.GlobalCfg.OVConfigPath, "run", "version")
+	must(os.MkdirAll(filepath.Dir(file), 0o755))
+	t.Cleanup(func() { _ = os.RemoveAll(filepath.Dir(file)) })
+
+	for _, tc := range []struct{ name, content, want string }{
+		{"image before 0.6.5", "", "unknown"},
+		{"release", "0.6.5\n", "0.6.5"},
+		{"only a line break", "\n", "unknown"},
+		{"no version", "<b>x</b>\n", "unknown"},
+	} {
+		if tc.content != "" {
+			must(os.WriteFile(file, []byte(tc.content), 0o644))
+		}
+		body := b.do(http.MethodGet, "/", nil).Body.String()
+		shown := regexp.MustCompile(`(?s)Server image version:</span>\s*<span[^>]*>([^<]*)</span>`).FindStringSubmatch(body)
+		if shown == nil || shown[1] != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.name, shown, tc.want)
+		}
+	}
+}
+
 func TestLoginErrorIsTranslated(t *testing.T) {
 	must(lib.LoadTranslations("../conf/locale"))
 	for lang, want := range map[string]string{

@@ -45,6 +45,7 @@ func (c *MainController) Get() {
 		c.Data["ovversion"] = version.OpenVPN
 	}
 	lib.Dump(version)
+	c.Data["serverversion"] = lib.ServerVersion(state.GlobalCfg.OVConfigPath)
 
 	pid, err := client.GetPid()
 	if err != nil {

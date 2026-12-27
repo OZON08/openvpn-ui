@@ -220,6 +220,9 @@ class Stack:
         self.admin = Browser('admin')
         self.check('admin logs in', self.admin.url.endswith('/'), self.admin.url)
         self.check('start page shows the OpenVPN version', re.search(rb'OpenVPN 2\.\d', self.admin.open('/')))
+        version = docker('exec', SERVER, 'cat', '/opt/app/version').stdout.strip() or 'unknown'  # since 0.6.5
+        shown = re.search(r'Server image version:</span>\s*<span[^>]*>([^<]*)<', self.admin.open('/').decode())
+        self.check('start page shows the version of the server image', shown and shown[1] == version, (shown, version))
         for path in PAGES:
             body = self.admin.open(path)
             self.check(f'page {path}', self.admin.status == 200 and self.admin.url.endswith(path)
