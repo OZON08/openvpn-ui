@@ -21,6 +21,6 @@ for IMAGE in openvpn-ui openvpn-server; do
     printf '\n### %s %s: %s\n\n' "$IMAGE" "$VERSION" "$ACTION"
     head -n 100 "$REPORTS/$IMAGE.md"
   fi >> "$REPORTS/findings.md"
-  echo "$IMAGE $VERSION: $(wc -l < "$REPORTS/$IMAGE.md") findings, $ACTION"
+  echo "$IMAGE $VERSION: $(wc -l < "$REPORTS/$IMAGE.md") packages with findings, $ACTION"
   { echo "${IMAGE#openvpn-}_action=$ACTION"; echo "${IMAGE#openvpn-}_version=$VERSION"; } >> "$GITHUB_OUTPUT"
 done

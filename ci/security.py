@@ -65,6 +65,14 @@ def candidate_ok(old, new):
     return new <= old and not any(finding.kind == 'alpine' for finding in new) and (new != old or not old)
 
 
+def listing(found):
+    groups = {}
+    for finding in sorted(found):
+        groups.setdefault((finding.kind, finding.target, finding.package), []).append(finding.cve)
+    return [f'- `{package}`{"" if kind == "alpine" else f" in {target}"} ({kind}): {", ".join(cves)}'
+            for (kind, target, package), cves in groups.items()]
+
+
 def load(directory):
     return findings([json.loads(path.read_text()) for path in sorted(Path(directory).glob('*.json'))])
 
@@ -77,8 +85,8 @@ def main(command, *args):
         print(f'{len(old)} findings before, {len(new)} in the candidate')
         return 0 if candidate_ok(old, new) else 1
     elif command == 'list':
-        for finding in sorted(load(args[0])):
-            print(f'- {finding.cve}: `{finding.package}` in {finding.target} ({finding.kind})')
+        for line in listing(load(args[0])):
+            print(line)
     else:
         raise SystemExit(__doc__)
     return 0

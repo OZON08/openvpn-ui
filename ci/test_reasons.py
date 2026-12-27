@@ -8,12 +8,13 @@ class ReasonsTest(unittest.TestCase):
         self.assertEqual(reasons(['success', 'skipped'], ['none', 'none'], True, ''), [])
 
     def test_a_published_fix_needs_nobody(self):
-        self.assertEqual(reasons(['success', 'success'], ['rebuild', 'none'], True, '- CVE-1 (alpine)'), [])
+        self.assertEqual(reasons(['success', 'success'], ['rebuild', 'none'], True, '- `curl` (alpine): CVE-1'), [])
 
     def test_attention(self):
         for results, actions, publish, found, expected in (
             (['failure', 'skipped'], ['', ''], False, '', 'failed'),
             (['success', 'cancelled'], ['rebuild', 'none'], True, '', 'failed'),
+            (['failure'], ['rebuild', 'none'], False, '- `curl` (alpine)', 'failed'),  # no fix is ready
             (['success'], ['issue', 'none'], True, '- CVE-2 (go)', 'dependency'),
             (['success'], ['rebuild', 'none'], True, '- CVE-1 (alpine)\n- CVE-2 (go)', 'dependency'),
             (['success'], ['rebuild', 'none'], True, '- CVE-3 (qrencode)', 'dependency'),

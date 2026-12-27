@@ -1,6 +1,6 @@
 import unittest
 
-from security import Finding, candidate_ok, decide, findings
+from security import Finding, candidate_ok, decide, findings, listing
 
 APK = Finding('alpine', 'os', 'busybox', 'CVE-1')
 GO = Finding('go', 'openvpn-ui', 'stdlib', 'CVE-2')
@@ -52,6 +52,10 @@ class CandidateTest(unittest.TestCase):
 
 
 class FindingsTest(unittest.TestCase):
+    def test_listing_groups_by_package(self):
+        self.assertEqual(listing({APK, APK._replace(cve='CVE-0'), GO}),
+                         ['- `busybox` (alpine): CVE-0, CVE-1', '- `stdlib` in openvpn-ui (go): CVE-2'])
+
     def test_kinds(self):
         self.assertEqual(findings([
             CLEAN,
