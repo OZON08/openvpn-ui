@@ -71,32 +71,32 @@ $tempTextArea.remove();
   ////window.location.reload();
 //})
 
-function createEditor(name, size, theme, mode, readonly) {
-  // find the textarea
-  var textarea = document.querySelector("form textarea[name=" + name + "]");
+// Replaces a <textarea data-editor-height="..."> by an editor that follows the theme of the page.
+function createEditor(textarea) {
+  var editor = ace.edit();
+  editor.container.style.height = textarea.dataset.editorHeight;
+  editor.setOptions({
+    mode: "ace/mode/ovpn",
+    readOnly: textarea.readOnly,
+    showPrintMargin: false,
+    wrap: true,
+    enableKeyboardAccessibility: true // Tab moves on, otherwise the editor would catch the keyboard
+  });
+  editor.renderer.scroller.setAttribute("aria-label", textarea.getAttribute("aria-label"));
+  editor.renderer.$gutter.setAttribute("tabindex", -1); // the line numbers offer nothing to operate
+  editor.renderer.$gutter.setAttribute("aria-hidden", true);
 
-  // create ace editor 
-  var editor = ace.edit()
-  editor.container.style.height = size
+  function applyTheme() {
+    editor.setTheme("ace/theme/" + (document.body.classList.contains("dark-mode") ? "clouds_midnight" : "clouds"));
+  }
+  applyTheme();
+  new MutationObserver(applyTheme).observe(document.body, { attributeFilter: ["class"] });
 
-  editor.setTheme("ace/theme/" + theme); //"clouds_midnight"
-  //editor.setTheme("ace/theme/twilight");
-  //editor.setTheme("ace/theme/iplastic");
-
-  editor.session.setMode("ace/mode/" + mode);
-
-  editor.setReadOnly(readonly);
-  editor.setShowPrintMargin(false);
-  editor.session.setUseWrapMode(true);
-  editor.session.setValue(textarea.value)
-  // replace textarea with ace
-  textarea.parentNode.insertBefore(editor.container, textarea)
-  textarea.style.display = "none"
-  // find the parent form and add submit event listener
-  var form = textarea
-  while (form && form.localName != "form") form = form.parentNode
-  form.addEventListener("submit", function() {
-      // update value of textarea to match value in ace
-      textarea.value = editor.getValue()
-  }, true)
+  editor.session.setValue(textarea.value);
+  textarea.parentNode.insertBefore(editor.container, textarea);
+  textarea.style.display = "none";
+  textarea.form.addEventListener("submit", function() {
+    textarea.value = editor.getValue();
+  }, true);
 }
+document.querySelectorAll("textarea[data-editor-height]").forEach(createEditor);

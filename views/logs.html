@@ -18,7 +18,8 @@
     {{ else }}
     <form role="form">
       <div class="form-group" >
-        <textarea type="text" class="form-control my-textarea" name="Logs"
+        <textarea type="text" class="form-control my-textarea" name="Logs" data-editor-height="700px" readonly
+                    aria-label="{{t $.Lang "Logs"}}{{t $.Lang ", press Enter to open the text and Escape to leave it"}}"
          id="Logs" spellcheck="false" rows="15">{{ range .logs }}{{ . }}
 {{ end }}</textarea>
       </div>
@@ -27,22 +28,5 @@
     {{ end }}
   </div>
   <!-- /.card-body -->
-</div>  
-<!--script>
-  createEditor("Logs", "700px", "clouds", "ovpn", true);
-</script-->
-
-{{ if not .LogError }}
-<script>
-  if (localStorage.getItem("theme") === "dark") {
-    createEditor("Logs", "700px", "clouds_midnight", "ovpn", true);
-  } else {
-    createEditor("Logs", "700px", "clouds", "ovpn", true);
-  }
-</script>
-{{ end }}
-
-
-
-<!-- /.box -->
+</div>
 {{end}}

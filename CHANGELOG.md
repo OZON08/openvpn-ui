@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Version of the server image on the start page** — next to the version of OpenVPN. It needs `openvpn-server` 0.6.5 or newer, older images show "unknown".
 
+### Fixed
+
+- **Editor on the pages "Logs" and "EasyRSA vars"** — both showed a plain text field. All editors now also follow the dark theme of the operating system, have readable colors, and no longer trap the Tab key.
+
 ### Security
 
 - **Alpine fixes do not wait for a broken Go update** — if a patch release fails its tests, the nightly run rebuilds the current release with the Alpine fixes.

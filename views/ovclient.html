@@ -216,7 +216,8 @@
                         <span class="text-muted">Best practice is update Client template with Client configuration template.</span><br>
                       </div>
                     </div-->
-                    <br><textarea type="text" class="form-control my-textarea" name="ClientTemplate" id="ClientTemplate" spellcheck="false" rows="15">{{ .ClientTemplate }}</textarea>
+                    <br><textarea type="text" class="form-control my-textarea" name="ClientTemplate" id="ClientTemplate" data-editor-height="550px" readonly
+                    aria-label="{{t $.Lang "Client configuration template"}}{{t $.Lang ", press Enter to open the text and Escape to leave it"}}" spellcheck="false" rows="15">{{ .ClientTemplate }}</textarea>
                 </div>
                 
                 {{ .xsrfdata }}
@@ -272,13 +273,5 @@
   }
   funcModeSelect.addEventListener('change', checkFuncMode);
 
-window.addEventListener('load', () => {
-    // Check if "themeEditor" is set in localStorage
-  checkFuncMode();
-  if (localStorage.getItem("theme") === "dark") {
-    createEditor("ClientTemplate", "550px", "clouds_midnight", "ovpn", true);
-  } else {
-    createEditor("ClientTemplate", "550px", "clouds", "ovpn", true);
-  }
-});
+checkFuncMode();
 </script>

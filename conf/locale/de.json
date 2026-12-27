@@ -1,5 +1,6 @@
 {
 "\"Seed from Login Names\" auto-assigns each cert to the user whose login matches the cert CN. Use this once after upgrading from a version without cert scoping.": "„Aus Anmeldenamen zuordnen“ weist jedes Zertifikat dem Benutzer zu, dessen Anmeldename dem CN des Zertifikats entspricht. Einmalig nach dem Update von einer Version ohne Zertifikatszuordnung ausführen.",
+", press Enter to open the text and Escape to leave it": ", Eingabetaste öffnet den Text, Escape verlässt ihn",
 "&larr; Previous": "&larr; Zurück",
 "&quot;org&quot; - full DN format: &quot;Country/Province/City/Org/Org.Unit/email/commonName&quot;. &quot;cn_only&quot; - Use just a commonName value.": "&quot;org&quot; – vollständiges DN-Format: &quot;Land/Region/Stadt/Organisation/Abteilung/E-Mail/commonName&quot;. &quot;cn_only&quot; – nur den commonName verwenden.",
 "'s profile": " – Profil",
@@ -92,6 +93,7 @@
 "Client State or Region Name": "Region des Clients",
 "Client Static IP (Optional)": "Statische Client-IP (optional)",
 "Client Static IP used as a local Client IP for subnet split.": "Statische Client-IP, die als lokale Client-IP für die Subnetzaufteilung dient.",
+"Client configuration template": "Client-Konfigurationsvorlage",
 "Client configuration template for .opvn file": "Client-Konfigurationsvorlage für die .ovpn-Datei",
 "Client logs verbose level": "Protokollstufe des Clients",
 "Client template has been updated": "Die Client-Vorlage wurde aktualisiert",
@@ -393,6 +395,7 @@
 "Server Port which will be used by Client to connect. If you use PORT NAT you can set external Internet Port of your server here": "Serverport für die Verbindung des Clients. Bei Port-NAT tragen Sie hier den externen Internet-Port des Servers ein.",
 "Server Settings": "Servereinstellungen",
 "Server Time": "Serverzeit",
+"Server configuration": "Serverkonfiguration",
 "Server image version:": "Version des Server-Images:",
 "Server time in it's local Time Zone": "Serverzeit in der lokalen Zeitzone",
 "Sessions": "Sitzungen",

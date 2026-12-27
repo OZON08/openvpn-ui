@@ -61,7 +61,7 @@ func TestColorsAreReadable(t *testing.T) {
 			{"on-warning", "warning"}, {"on-warning", "warning-hover"},
 			{"text-mute", "surface"}, {"text-mute", "surface-2"}, {"text-mute", "bg"},
 			{"accent-text", "surface"}, {"accent-text", "surface-2"}, {"accent-text", "bg"},
-			{"success-text", "surface"}, {"warning-text", "surface"}, {"danger-text", "surface"},
+			{"success-text", "surface"}, {"warning-text", "surface"}, {"danger-text", "surface"}, {"info-text", "surface"},
 		} {
 			if colors[pair[0]] == "" || colors[pair[1]] == "" {
 				t.Errorf("%s: %s or %s is not defined", theme, pair[0], pair[1])
