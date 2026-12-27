@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Two-factor authentication for the login to the UI** — each user can switch it on, with an authenticator app or codes by email, and gets recovery codes. Administrators can require it for all users and reset it. Codes by email need a mail server in the new settings `OPENVPN_UI_SMTP_*`. Back up the new file `2fa.key` together with `data.db`. See the [README](README.md#two-factor-authentication-for-the-login).
+
 ## [0.9.11] - 2026-12-27
 
 ### Upgrade notes

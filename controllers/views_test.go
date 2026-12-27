@@ -120,7 +120,7 @@ var (
 
 // Screen readers do not announce a placeholder reliably, so each field needs a label.
 func TestFieldsHaveLabels(t *testing.T) {
-	for file, want := range map[string]int{"login.html": 2, "monitor.html": 4} {
+	for file, want := range map[string]int{"login.html": 4, "monitor.html": 4, "twofactor.html": 5} {
 		raw, err := os.ReadFile(filepath.Join("..", "views", file))
 		if err != nil {
 			t.Fatal(err)

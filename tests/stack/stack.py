@@ -3,10 +3,13 @@
 Usage: UI_IMAGE=... SERVER_IMAGE=... python3 stack.py WORKDIR SERVER_REPO
 WORKDIR is emptied. SERVER_REPO is a checkout of openvpn-server, used for its default files.
 """
+import base64
+import hmac
 import http.cookiejar
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import time
@@ -21,7 +24,7 @@ SERVER, UI, CLIENT = 'stacktest-openvpn', 'stacktest-ui', 'stacktest-client'
 URL = 'http://127.0.0.1:18080'
 PASSWORD = 'Stack-Test-Passw0rd'  # only used by the containers of this test
 CONNECTED = 'Initialization Sequence Completed'
-PAGES = ('/certificates', '/profile', '/settings', '/ov/config', '/ov/clientconfig', '/easyrsa/config', '/dangerzone',
+PAGES = ('/certificates', '/profile', '/2fa', '/settings', '/ov/config', '/ov/clientconfig', '/easyrsa/config', '/dangerzone',
          '/monitor', '/auditlog', '/logs', '/api-docs', '/api/docs/index.html')
 
 
@@ -86,6 +89,13 @@ class Forms(HTMLParser):
 
     def having(self, field):
         return next(form for form in self.forms if field in form)
+
+
+def totp(key, steps=0):
+    """The code of an authenticator app, now or some steps of 30 seconds later."""
+    digest = hmac.digest(base64.b32decode(key), struct.pack('>Q', int(time.time()) // 30 + steps), 'sha1')
+    offset = digest[-1] & 15
+    return f'{(struct.unpack_from(">I", digest, offset)[0] & 0x7fffffff) % 1000000:06}'
 
 
 class Browser:
@@ -244,6 +254,35 @@ class Stack:
         self.check('audit log has no forged address',
                    guest.url.endswith('/') and b'192.0.2.' not in self.admin.open('/auditlog'), guest.url)
 
+    def check_second_factor(self):
+        self.create_user('u-2fa')
+        user = Browser('u-2fa')
+        found = re.search(rb'id="totp-key"[^>]*>([A-Z2-7]+)<', user.open('/2fa'))
+        if not found:
+            return self.check('2FA page shows a key', False, user.url)
+        key = found[1]
+        body = user.open('/2fa/enable', {'method': 'app', 'code': totp(key)})
+        self.check('2FA is on', body.count(b'class="recovery-code"') == 10, alerts(body))
+        self.check('recovery codes are shown once', b'class="recovery-code"' not in user.open('/2fa'))
+        files = docker('exec', UI, 'sh', '-c', 'stat -c "%a %U" /opt/openvpn-ui/db/2fa.key').stdout.strip()
+        self.check('only the web user reads the key file', files == '600 openvpn-ui', files)
+
+        user = Browser('u-2fa')
+        waiting = user.url
+        user.open('/profile')
+        self.check('password alone does not log in', waiting.endswith('/login/code') and user.url.endswith('/login'),
+                   (waiting, user.url))
+        user.open('/login/code')
+        user.open('/login/code', {'code': totp(key, 1)})  # the code of the setup must not work again
+        self.check('code logs in', user.url.endswith(':18080/'), user.url)
+
+        command = ('exec', '-u', 'openvpn-ui', '-w', '/opt/openvpn-ui', UI, './openvpn-ui', '-reset-2fa')
+        result = docker(*command, 'nobody-here')
+        self.check('reset of an unknown user fails', result.returncode == 1, result.stdout[-200:])
+        result = docker(*command, 'u-2fa')
+        self.check('command resets 2FA', result.returncode == 0 and Browser('u-2fa').url.endswith(':18080/'),
+                   result.stdout[-200:])
+
     def check_access(self):
         for name in ('alice', 'bob', 'bob2'):
             body = self.create_certificate(name)
@@ -313,6 +352,7 @@ class Stack:
             self.start()
             self.check_pages()
             self.check_login_limit()
+            self.check_second_factor()
             self.check_access()
             self.check_revocation()
             self.check_server_config()

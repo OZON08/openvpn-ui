@@ -237,6 +237,13 @@ func (c *ProfileController) List() {
 }
 
 func (c *ProfileController) populateAdminCertData(users []*models.User) {
+	var err error
+	if c.Data["secondFactors"], err = models.SecondFactorMethods(); err != nil {
+		logs.Error(err)
+	}
+	if c.Data["secondFactorRequired"], err = models.SecondFactorRequired(); err != nil {
+		logs.Error(err)
+	}
 	var assignments []UserCertRow
 	for _, u := range users {
 		certs, _ := models.CertsForUser(u.Id)
@@ -303,6 +310,55 @@ func (c *ProfileController) DeleteUser() {
 	flash.Success(c.T("User \"%s\" deleted successfully."), user.Login)
 	c.audit("user.delete", user.Login)
 	c.redirectWithFlash(flash, target)
+}
+
+// RequireSecondFactor switches the requirement for all users on or off.
+func (c *ProfileController) RequireSecondFactor() {
+	c.RequireAdmin()
+	flash, required := web.NewFlash(), c.GetString("required") == "on"
+	own, err := models.GetSecondFactor(c.Userinfo.Id)
+	if err == nil && required && own == nil {
+		flash.Error("%s", c.T("Set up two-factor authentication for your own account first."))
+		c.redirectWithFlash(flash, c.URLFor("TwoFactorController.Get"))
+		return
+	}
+	if err == nil {
+		err = models.RequireSecondFactor(required)
+	}
+	if err != nil {
+		logs.Error(err)
+		flash.Error("%s", c.T("The change could not be saved."))
+	} else if required {
+		c.audit("2fa.require", "on")
+		flash.Success("%s", c.T("All users now need two-factor authentication."))
+	} else {
+		c.audit("2fa.require", "off")
+		flash.Success("%s", c.T("Two-factor authentication is optional now."))
+	}
+	c.redirectWithFlash(flash, c.URLFor("ProfileController.Get"))
+}
+
+// ResetSecondFactor helps a user who lost it. The own one needs a code, so a stolen session cannot remove it.
+func (c *ProfileController) ResetSecondFactor() {
+	c.RequireAdmin()
+	flash := web.NewFlash()
+	id, err := c.GetInt64(":key")
+	user := models.User{Id: id}
+	if err == nil {
+		err = user.Read("Id")
+	}
+	if err != nil {
+		flash.Error("%s", c.T("User not found"))
+	} else if id == c.Userinfo.Id {
+		flash.Error("%s", c.T("Change your own two-factor authentication on its page."))
+	} else if removed, err := models.RemoveSecondFactor(id); err != nil {
+		logs.Error(err)
+		flash.Error("%s", c.T("The change could not be saved."))
+	} else if removed {
+		c.audit("2fa.reset", user.Login)
+		flash.Success(c.T("Two-factor authentication of \"%s\" was reset."), user.Login)
+	}
+	c.redirectWithFlash(flash, c.URLFor("ProfileController.Get"))
 }
 
 func (c *ProfileController) AssignCert() {

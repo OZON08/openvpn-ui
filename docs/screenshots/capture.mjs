@@ -85,6 +85,7 @@ const views = [
     mark: ['.user-menu > a', '.user-menu a[href="/profile"]', 'a[href="#tab_2"]', 'a[href="#tab_3"]'] },
   { file: 'ProfileCreate', path: '/profile', open: page => page.click('a[href="#tab_2"]') },
   { file: 'ProfileManage', path: '/profile', open: page => page.click('a[href="#tab_3"]') },
+  { file: 'TwoFactor', path: '/2fa' },
   { file: '2FA-Cert-Create', path: '/certificates', second: true,
     open: openDialog('#modal-default', { Name: 'Cheshire-Cat', TFAName: 'cheshire-cat@example.org' }) },
   { file: '2FA-Cert-details', path: '/certificates', second: true, open: openDialog('#Alice-modal') },

@@ -14,6 +14,7 @@
       {{ if .Userinfo.IsAdmin }} <li class="nav-item"><a class="nav-link" href="#tab_2" data-toggle="tab">{{t $.Lang "Creating new Profiles"}}</a></li> {{ else }}{{ end }}
       {{ if .Userinfo.IsAdmin }} <li class="nav-item"><a class="nav-link" href="#tab_3" data-toggle="tab">{{t $.Lang "Managing Profiles"}}</a></li> {{ else }}{{ end }}
       {{ if .Userinfo.IsAdmin }} <li class="nav-item"><a class="nav-link" href="#tab_4" data-toggle="tab">{{t $.Lang "Certificate Assignments"}}</a></li> {{ end }}
+      <li class="nav-item"><a class="nav-link" href="{{urlfor "TwoFactorController.Get"}}">{{t $.Lang "Two-factor authentication"}}</a></li>
     </ul>
   </div>
   <div class="card-body">
@@ -170,6 +171,15 @@
       <div class="tab-pane" id="tab_3">
         <h3>{{t $.Lang "Profiles management"}}</h3>
         {{template "common/alert.html" .}}
+        <form method="post" action="{{urlfor "ProfileController.RequireSecondFactor"}}" class="mb-3">
+          {{.xsrfdata}}
+          <span class="mr-2">{{t $.Lang "Two-factor authentication"}}: <strong>{{if .secondFactorRequired}}{{t $.Lang "required for all users"}}{{else}}{{t $.Lang "optional"}}{{end}}</strong></span>
+          {{if .secondFactorRequired}}
+          <button type="submit" name="required" value="off" class="btn btn-default btn-sm">{{t $.Lang "Make it optional"}}</button>
+          {{else}}
+          <button type="submit" name="required" value="on" class="btn btn-default btn-sm" onclick="return confirm('{{t $.Lang "Users without two-factor authentication can only open its setup until they are done. Continue?"}}');">{{t $.Lang "Require it for all users"}}</button>
+          {{end}}
+        </form>
         <div class="table-responsive">
           <table class="table no-margin">
             <thead>
@@ -181,6 +191,7 @@
               <th>{{t $.Lang "Email"}}</th>
               <th>{{t $.Lang "Created"}}</th>
               <th>{{t $.Lang "Last Login"}}</th>
+              <th><abbr title="{{t $.Lang "Two-factor authentication"}}">2FA</abbr></th>
               <th>{{t $.Lang "Updated"}}</th>
               <th>{{t $.Lang "Action"}}</th>
             </tr>
@@ -229,6 +240,13 @@
                       {{ dateformat .Lastlogintime "2006-01-02 15:04" }}
                     </td>
                     {{end}}
+                    <td>
+                      {{ $method := index $.secondFactors .Id }}
+                      {{ if not $method }}{{t $.Lang "Off"}}{{ else }}
+                      {{ if eq $method "app" }}{{t $.Lang "App"}}{{ else }}{{t $.Lang "Email"}}{{ end }}
+                      {{ if ne .Id $.Userinfo.Id }}
+                      <button type="submit" formnovalidate formaction="{{urlfor "ProfileController.ResetSecondFactor" ":key" .Id}}" class="btn btn-default btn-xs" style="font-size: 70%" aria-label="{{t $.Lang "Reset two-factor authentication"}}: {{ .Login }}" onclick="return confirm('{{t $.Lang "Reset two-factor authentication of this user? The password alone is enough to log in then."}}');">{{t $.Lang "Reset"}}</button>
+                      {{ end }}{{ end }}
                     </td>
                     <td>
                       {{ dateformat .Updated "2006-01-02 15:04" }}

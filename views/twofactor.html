@@ -1,0 +1,114 @@
+{{ template "layout/base.html" . }}
+
+{{define "head"}}
+<title>{{t $.Lang "Two-factor authentication"}} – OpenVPN UI</title>
+{{end}}
+
+{{define "body"}}
+{{template "common/alert.html" .}}
+
+{{if .newRecoveryCodes}}
+<div class="card">
+  <div class="card-header"><h2 class="card-title">{{t $.Lang "Recovery codes"}}</h2></div>
+  <div class="card-body">
+    <p>{{t $.Lang "Save these codes now, for example in a password manager. They are shown only once."}}
+       {{t $.Lang "Each code logs you in once if you lose your phone or get no email."}}</p>
+    <ul class="recovery-codes">
+      {{range .newRecoveryCodes}}<li><code class="recovery-code">{{.}}</code></li>
+      {{end}}
+    </ul>
+  </div>
+</div>
+{{end}}
+
+{{if .factor}}
+<div class="card">
+  <div class="card-header"><h2 class="card-title">{{t $.Lang "Two-factor authentication"}}</h2></div>
+  <div class="card-body">
+    <p>
+      <span class="badge bg-success">{{t $.Lang "On"}}</span>
+      {{if eq .factor.Method "app"}}{{t $.Lang "The code comes from your authenticator app."}}
+      {{else}}{{t $.Lang "The code comes by email to:"}} {{.factor.Secret}}{{end}}
+    </p>
+    <p>{{t $.Lang "Recovery codes left:"}} {{.recoveryLeft}}</p>
+    {{if .required}}<p class="text-muted">{{t $.Lang "Two-factor authentication is required for all users and cannot be switched off."}}</p>{{end}}
+
+    <h3 class="h6">{{t $.Lang "Change something"}}</h3>
+    <p class="text-muted">{{t $.Lang "Every change needs a current code or a recovery code."}}</p>
+    {{if eq .factor.Method "email"}}
+    <form action="{{urlfor "TwoFactorController.Change"}}" method="post" class="mb-3">
+      {{ .xsrfdata }}
+      <button type="submit" name="action" value="send" class="btn btn-default"><i class="fas fa-envelope mr-2" aria-hidden="true"></i>{{t $.Lang "Send a code"}}</button>
+    </form>
+    {{end}}
+    <form action="{{urlfor "TwoFactorController.Change"}}" method="post">
+      {{ .xsrfdata }}
+      <div class="form-row">
+        <div class="form-group col-md-4">
+          <label for="current-code">{{t $.Lang "Code"}}</label>
+          <input type="text" class="form-control" id="current-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="9">
+        </div>
+        <div class="form-group col-md-5">
+          <label for="current-recovery">{{t $.Lang "Or a recovery code"}}</label>
+          <input type="text" class="form-control" id="current-recovery" name="recovery" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="30">
+        </div>
+      </div>
+      <button type="submit" name="action" value="change" class="btn btn-primary mb-2">{{t $.Lang "Change the method"}}</button>
+      <button type="submit" name="action" value="recovery" class="btn btn-default mb-2">{{t $.Lang "New recovery codes"}}</button>
+      {{if not .required}}<button type="submit" name="action" value="off" class="btn btn-danger mb-2">{{t $.Lang "Switch off"}}</button>{{end}}
+    </form>
+  </div>
+</div>
+{{end}}
+
+{{if .maySetUp}}
+<div class="card">
+  <div class="card-header"><h2 class="card-title">{{t $.Lang "Set up an authenticator app"}}</h2></div>
+  <div class="card-body">
+    <p>{{t $.Lang "After the password, the login asks for a code that only your phone knows. The app is safer than email, because it does not depend on your mailbox."}}</p>
+    <ol>
+      <li>{{t $.Lang "Scan the QR code with an app such as Aegis, 2FAS or Google Authenticator, or type in the key."}}</li>
+      <li>{{t $.Lang "Enter the code that the app shows."}}</li>
+    </ol>
+    {{if .qrCode}}<img class="qr-code" src="{{.qrCode}}" alt="{{t $.Lang "QR code for the authenticator app"}}">{{end}}
+    <p>{{t $.Lang "Key:"}} <code id="totp-key">{{.key}}</code></p>
+    <form action="{{urlfor "TwoFactorController.Enable"}}" method="post">
+      {{ .xsrfdata }}
+      <input type="hidden" name="method" value="app">
+      <div class="form-group two-factor-code">
+        <label for="app-code">{{t $.Lang "Code from the app"}}</label>
+        <input type="text" class="form-control" id="app-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="9" required>
+      </div>
+      <button type="submit" class="btn btn-primary">{{t $.Lang "Switch on with the app"}}</button>
+    </form>
+  </div>
+</div>
+
+{{if .mailServer}}
+<div class="card">
+  <div class="card-header"><h2 class="card-title">{{t $.Lang "Set up codes by email"}}</h2></div>
+  <div class="card-body">
+    <form action="{{urlfor "TwoFactorController.Mail"}}" method="post" class="mb-3">
+      {{ .xsrfdata }}
+      <div class="form-group two-factor-code">
+        <label for="mail-address">{{t $.Lang "Email address for the codes"}}</label>
+        <input type="email" class="form-control" id="mail-address" name="address" autocomplete="email" maxlength="255" value="{{if .setupMail}}{{.setupMail}}{{else}}{{.Userinfo.Email}}{{end}}" required>
+      </div>
+      <button type="submit" class="btn btn-default"><i class="fas fa-envelope mr-2" aria-hidden="true"></i>{{t $.Lang "Send a code"}}</button>
+    </form>
+    {{if .setupMail}}
+    <form action="{{urlfor "TwoFactorController.Enable"}}" method="post">
+      {{ .xsrfdata }}
+      <input type="hidden" name="method" value="email">
+      <div class="form-group two-factor-code">
+        <label for="mail-code">{{t $.Lang "Code from the email"}}</label>
+        <input type="text" class="form-control" id="mail-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="9" required>
+      </div>
+      <button type="submit" class="btn btn-primary">{{t $.Lang "Switch on with email"}}</button>
+    </form>
+    {{end}}
+  </div>
+</div>
+{{end}}
+{{end}}
+{{end}}

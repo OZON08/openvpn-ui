@@ -73,10 +73,13 @@ func GetUserByEmail(email string) (*User, error) {
 	return user, nil
 }
 
-// DeleteUser removes a user and the certificate assignments of that user.
+// DeleteUser removes a user with the certificate assignments and the second factor.
 func DeleteUser(u *User) error {
 	return orm.NewOrm().DoTx(func(_ context.Context, tx orm.TxOrmer) error {
 		if _, err := tx.QueryTable(new(UserCertificate)).Filter("UserId", u.Id).Delete(); err != nil {
+			return err
+		}
+		if _, err := deleteSecondFactor(tx, u.Id); err != nil {
 			return err
 		}
 		_, err := tx.Delete(u)

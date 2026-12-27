@@ -52,6 +52,10 @@ accelerate something or propose an alternative.
       settings changes, InfluxDB reconfigure. Persisted in SQLite with a
       retention window; surfaced on a new tab (or under Monitor).
 
+- [x] **Two-factor authentication for the login to the UI** — authenticator
+      app or codes by email, optional or required for all users (issue #47).
+- [ ] **OpenID Connect** as an additional login (issue #48).
+
 ## Post-1.0 (nice to have)
 
 - [ ] **Prometheus `/metrics` endpoint** alongside the Influx writer, so

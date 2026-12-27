@@ -12,6 +12,7 @@ require (
 	golang.org/x/oauth2 v0.38.0
 	google.golang.org/api v0.319.0
 	gopkg.in/hlandau/passlib.v1 v1.0.11
+	rsc.io/qr v0.2.0
 )
 
 require (

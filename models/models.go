@@ -47,6 +47,9 @@ func InitDB() {
 		new(InfluxSettings),
 		new(UserCertificate),
 		new(AuditLog),
+		new(SecondFactor),
+		new(RecoveryCode),
+		new(LoginPolicy),
 	)
 
 	err = orm.RunSyncdb("default", false, true)
