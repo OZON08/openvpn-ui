@@ -29,6 +29,7 @@ OpenVPN server web administration interface — quick to deploy, easy to use.
 - Admin credentials passed via environment variables
 - Google OAuth 2.0 login support
 - Alpine Linux base, Go 1.27.5, Beego 2.3.10, EasyRSA 3.x, OpenSSL 3.x
+- **v0.9.10**: Bugfix release — the editor works on the pages "Logs" and "EasyRSA vars", follows the dark theme and can be used with the keyboard. New: the start page shows the version of the `openvpn-server` image, which needs v0.6.5. From v0.9.9, only the image changes.
 - **v0.9.9**: Bugfix release — readable contrast and light and dark on all pages including the login, labels for screen readers, and a monitor that shows clients with status version 3 and IPv6-only clients. From v0.9.8, only the image changes.
 - **v0.9.8**: Security release — management interface on a Unix socket instead of TCP port 2080, no `docker.sock`, own web user (UID/GID 61195), access checks for all admin actions, CSRF protection, and revocation that also covers renewed certificates. New: German and English, Grafana dashboards, SBOM and provenance on every image. **Needs `openvpn-server` v0.6.4 and changed mounts, see the upgrade notes in [CHANGELOG.md](https://github.com/OZON08/openvpn-ui/blob/main/CHANGELOG.md).**
 - **v0.9.7.2**: Security hardening — container now runs as a dedicated non-root user (`openvpn-ui`, UID/GID 1000) via `su-exec`. Mitigates privilege-escalation impact from host kernel vulnerabilities (e.g. CVE-2026-31431). Group write permissions ensure EasyRSA scripts continue to function without root.
