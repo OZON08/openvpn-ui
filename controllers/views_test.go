@@ -70,6 +70,33 @@ func TestAPIDocsLoadOnlyTheOwnDefinition(t *testing.T) {
 	}
 }
 
+var bodyStart = regexp.MustCompile(`<body class="([^"]*)">\s*<script src="/static/js/theme.js"></script>`)
+
+// Every page follows the setting for light and dark, and applies it before the content is drawn.
+func TestPagesFollowTheTheme(t *testing.T) {
+	for _, file := range []string{"../views/login.html", "../views/layout/base.html"} {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body := bodyStart.FindStringSubmatch(string(raw))
+		if body == nil || strings.Contains(body[1], "dark-mode") {
+			t.Errorf("%s: theme.js must decide between light and dark at the start of the page", file)
+		}
+		if !strings.Contains(string(raw), `{{template "common/theme-switcher.html" .}}`) {
+			t.Errorf("%s has no theme switcher", file)
+		}
+	}
+	// The language buttons share the class .theme-btn, a click on them must not change the theme
+	raw, err := os.ReadFile("../static/js/theme.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), ".theme-btn") {
+		t.Error("theme.js selects the language buttons as well")
+	}
+}
+
 // Third parties would receive the IP address of every user. Blocked zoom breaks WCAG 1.4.4.
 func TestPagesStayLocalAndZoomable(t *testing.T) {
 	for _, file := range []string{"../views/login.html", "../views/common/header.html"} {

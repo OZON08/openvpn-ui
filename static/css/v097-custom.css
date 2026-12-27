@@ -21,6 +21,12 @@
   --v097-warning: #f59e0b;
   --v097-danger: #ef4444;
   --v097-info: #06b6d4;
+  /* Text on the soft colors above, at least 4.5:1 */
+  --v097-accent-text: #4338ca;
+  --v097-success-text: #065f46;
+  --v097-warning-text: #92400e;
+  --v097-danger-text: #991b1b;
+  --v097-info-text: #155e75;
   --v097-radius: 10px;
   --v097-radius-sm: 6px;
 }
@@ -34,6 +40,11 @@ body.dark-mode {
   --v097-text: #e5e7eb;
   --v097-text-soft: #9ca3af;
   --v097-text-mute: #6b7280;
+  --v097-accent-text: #818cf8;
+  --v097-success-text: #34d399;
+  --v097-warning-text: #fbbf24;
+  --v097-danger-text: #f87171;
+  --v097-info-text: #22d3ee;
 }
 
 /* ---------- Page background & typography ---------- */
@@ -287,10 +298,10 @@ dl.dl-horizontal dd { color: var(--v097-text) !important; }
 
 /* ---------- Alerts ---------- */
 .alert { border-radius: var(--v097-radius-sm) !important; border: 1px solid var(--v097-border) !important; }
-.alert-warning { background: rgba(245,158,11,.1) !important; color: #fbbf24 !important; border-color: rgba(245,158,11,.3) !important; }
-.alert-success { background: rgba(16,185,129,.1) !important; color: #34d399 !important; border-color: rgba(16,185,129,.3) !important; }
-.alert-danger  { background: rgba(239,68,68,.1) !important; color: #f87171 !important; border-color: rgba(239,68,68,.3) !important; }
-.alert-info    { background: rgba(6,182,212,.1) !important; color: #22d3ee !important; border-color: rgba(6,182,212,.3) !important; }
+.alert-warning { background: rgba(245,158,11,.1) !important; color: var(--v097-warning-text) !important; border-color: rgba(245,158,11,.3) !important; }
+.alert-success { background: rgba(16,185,129,.1) !important; color: var(--v097-success-text) !important; border-color: rgba(16,185,129,.3) !important; }
+.alert-danger  { background: rgba(239,68,68,.1) !important; color: var(--v097-danger-text) !important; border-color: rgba(239,68,68,.3) !important; }
+.alert-info    { background: rgba(6,182,212,.1) !important; color: var(--v097-info-text) !important; border-color: rgba(6,182,212,.3) !important; }
 
 /* ---------- Login page ---------- */
 body.login-page { background: var(--v097-bg) !important; }
@@ -299,6 +310,7 @@ body.login-page { background: var(--v097-bg) !important; }
 .login-logo a b { color: var(--v097-accent) !important; font-weight: 700 !important; }
 .login-card-body { background: var(--v097-surface) !important; border-radius: var(--v097-radius) !important; padding: 28px !important; }
 .login-box-msg { color: var(--v097-text-soft) !important; }
+.login-box-msg a { color: var(--v097-accent-text); }
 
 /* ---------- Footer ---------- */
 .main-footer {
@@ -314,7 +326,7 @@ body.login-page { background: var(--v097-bg) !important; }
 .v097-version-badge {
   display: block;
   background: var(--v097-accent-soft);
-  color: var(--v097-accent-hover);
+  color: var(--v097-accent-text);
   font-size: 10px;
   font-weight: 600;
   padding: 3px 7px;
