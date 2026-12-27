@@ -48,7 +48,7 @@ accelerate something or propose an alternative.
 - [x] **OpenAPI spec for `/api/v1/monitor/*`** — schema + examples for the
       sessions / traffic / retention / influx endpoints, rendered under
       `/api/docs` (Swagger UI or similar).
-- [ ] **Audit log for admin actions** — login, cert create/revoke/renew,
+- [x] **Audit log for admin actions** — login, cert create/revoke/renew,
       settings changes, InfluxDB reconfigure. Persisted in SQLite with a
       retention window; surfaced on a new tab (or under Monitor).
 
@@ -68,6 +68,5 @@ accelerate something or propose an alternative.
 
 ## Contributing
 
-PRs welcome on any of the above — open an issue first for the larger items
-(tests, OpenAPI, audit log) so we can sketch the shape together before
-you invest time.
+Pull requests are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md). Open an issue first for the larger
+items, so that we can agree on the approach before you invest time.

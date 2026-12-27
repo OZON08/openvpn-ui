@@ -13,6 +13,10 @@ def reasons(results, actions, publish, found, quiet_days=0):
     failed = bool({'failure', 'cancelled'} & set(results))
     if failed:
         texts.append('The run failed, so the published images did not change. Open the run for the failed step.')
+    if 'unpublished' in actions:
+        texts.append('The newest release has no image, because its tests or its publication failed. Until this is '
+                     'solved, the image gets no fixes. Open the run that created the release and choose "Re-run failed '
+                     'jobs", or release a newer version.')
     if 'issue' in actions or ('rebuild' in actions and ('(go)' in found or '(qrencode)' in found)):
         texts.append('A dependency needs an update. Merge the pull request of Dependabot, or update `qrencode` in '
                      '`Dockerfile.ci`. If `main` also holds other changes, a release by hand is needed.')

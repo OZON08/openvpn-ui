@@ -393,8 +393,8 @@ unset OPENVPN_ADMIN_PASSWORD
 | Tag | Moves to | Use it for |
 |---|---|---|
 | `0.9` | every 0.9 release and security fix | servers, recommended |
-| `0.9.8` | rebuilds of this version with updated Alpine packages | staying on one version. It never gets fixes in Go code, they are released as `0.9.8.1` |
-| `0.9.8-20261227` | nothing, it is fixed | going back to an earlier image |
+| `0.9.8` | rebuilds with updated Alpine packages, but only while it is the newest version | staying on one version. It gets no fixes after the next release, and never fixes in Go code, they are released as `0.9.8.1` |
+| `0.9.8-` and a date | nothing, it is fixed. Exists from the first rebuild of a version on | going back to an earlier image |
 | `latest` | every release and security fix | trying it out |
 | `dev` | every change on `main`, amd64 only | testing |
 
@@ -1285,6 +1285,10 @@ Then, if your user have enough privilegies you can Create new profile or manage 
 
 
 <img src="https://github.com/OZON08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Logs.png" alt="OpenVPN-UI Logs screen" width="1000" border="1" />
+
+## Contributing
+
+Help is welcome. [CONTRIBUTING.md](CONTRIBUTING.md) shows how to start the development environment, run the tests and send a pull request. Report security problems as described in [SECURITY.md](SECURITY.md).
 
 ## Дякую and Kudos to the initiator of this project
 

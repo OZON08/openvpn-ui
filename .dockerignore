@@ -13,3 +13,8 @@ docs/
 # Local deployment files can hold secrets
 server/
 .env
+
+# Not part of the image
+dev/
+ci/
+tests/
