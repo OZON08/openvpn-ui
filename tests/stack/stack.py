@@ -1,118 +1,312 @@
-import http.cookiejar, os, re, shutil, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+"""Stack test: runs both images together and connects real VPN clients.
+
+Usage: UI_IMAGE=... SERVER_IMAGE=... python3 stack.py WORKDIR SERVER_REPO
+WORKDIR is emptied. SERVER_REPO is a checkout of openvpn-server, used for its default files.
+"""
+import http.cookiejar
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from html.parser import HTMLParser
-D=sys.argv[1]; SRV=sys.argv[2]; UI=os.environ['UI_IMAGE']
-NET='relstack'; URL='http://127.0.0.1:18080'; PW='Stack-Test-Passw0rd'
-fails=0
-def sh(*a,check=False,t=120):
-    r=subprocess.run(a,capture_output=True,text=True,timeout=t)
-    if check and r.returncode: sys.exit(f'{a}: {r.stderr}')
-    return r
-def ok(name,cond,info=''):
-    global fails
-    print(('PASS ' if cond else 'FAIL ')+name+('' if cond else f'  [{str(info)[:300]}]'),flush=True); fails+=not cond
-def wait(f,t):
-    e=time.time()+t
-    while time.time()<e:
-        if f(): return True
+from pathlib import Path
+
+NETWORK = 'stacktest'
+SERVER, UI, CLIENT = 'stacktest-openvpn', 'stacktest-ui', 'stacktest-client'
+URL = 'http://127.0.0.1:18080'
+PASSWORD = 'Stack-Test-Passw0rd'  # only used by the containers of this test
+CONNECTED = 'Initialization Sequence Completed'
+PAGES = ('/certificates', '/profile', '/settings', '/ov/config', '/ov/clientconfig', '/easyrsa/config', '/dangerzone',
+         '/monitor', '/auditlog', '/logs', '/api-docs', '/api/docs/index.html')
+
+
+def docker(*args, check=False):
+    result = subprocess.run(('docker', *args), capture_output=True, text=True, timeout=300)
+    if check and result.returncode:
+        raise RuntimeError(f'docker {args[0]}: {result.stderr}')
+    return result
+
+
+def logs(name, *options):
+    result = docker('logs', *options, name)
+    return result.stdout + result.stderr
+
+
+def wait(condition, seconds):
+    end = time.time() + seconds
+    while time.time() < end:
+        if condition():
+            return True
         time.sleep(1)
     return False
-def cleanup():
-    sh('docker','rm','-f','rel-ovpn','rel-ui','rel-client'); sh('docker','network','rm',NET)
-    if os.path.isdir(D): sh('docker','run','--rm','-v',f'{D}:/d','--entrypoint','sh',UI,'-c','rm -rf /d/* /d/.[a-z]*')
+
+
+def alerts(body):
+    return re.findall(rb'alert-\w+', body)
+
+
 class Forms(HTMLParser):
-    def __init__(s,html): super().__init__(); s.forms=[]; s.f=None; s.sel=None; s.ta=None; s.feed(html)
-    def handle_starttag(s,t,a):
-        a=dict(a)
-        if t=='form': s.f={'action':a.get('action',''),'f':{}}; s.forms.append(s.f)
-        if s.f is None: return
-        if t=='input' and a.get('name'):
-            if a.get('type') in('checkbox','radio') and 'checked' not in a: return
-            s.f['f'][a['name']]=a.get('value') or ''
-        if t=='select': s.sel=a.get('name')
-        if t=='option' and s.sel and ('selected' in a or s.sel not in s.f['f']): s.f['f'][s.sel]=a.get('value') or ''
-        if t=='textarea' and a.get('name'): s.ta=a['name']; s.f['f'][s.ta]=''
-    def handle_endtag(s,t):
-        if t=='form': s.f=None
-        if t=='select': s.sel=None
-        if t=='textarea': s.ta=None
-    def handle_data(s,d):
-        if s.f and s.ta: s.f['f'][s.ta]+=d
-class B:
-    def __init__(s): s.j=http.cookiejar.CookieJar(); s.o=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(s.j)); s.tok=''
-    def req(s,p,data=None):
-        if data is not None: data=urllib.parse.urlencode({**data,'_xsrf':s.tok}).encode()
-        try: r=s.o.open(URL+urllib.parse.quote(p,safe='/?=&%'),data,timeout=120)
-        except urllib.error.HTTPError as e: r=e
-        b=r.read(); m=re.search(rb'name="_xsrf" value="([0-9a-f]+)"',b)
-        if m: s.tok=m[1].decode()
-        return r.status,b,r.geturl()
-    def login(s,u,p=PW): s.req('/login'); return s.req('/login',{'login':u,'password':p})
-def tun(profile,name='rel-client'):
-    sh('docker','rm','-f',name)
-    sh('docker','run','-d','--name',name,'--network',NET,'--cap-add','NET_ADMIN','--device','/dev/net/tun','-v',f'{profile}:/c.ovpn:ro','--entrypoint','openvpn',SRV_IMG,'--config','/c.ovpn','--connect-retry-max','2','--connect-timeout','8',check=True)
-    def up(): return 'Initialization Sequence Completed' in sh('docker','logs',name).stdout
-    r=wait(up,20); log=sh('docker','logs',name).stdout[-600:]; sh('docker','rm','-f',name); return r,log
-SRV_IMG=os.environ['SERVER_IMAGE']
-cleanup(); os.makedirs(D,exist_ok=True)
-for d in('pki','clients','config','staticclients','log','run','db','prof'): os.makedirs(f'{D}/{d}',exist_ok=True)
-shutil.copy(SRV+'/server.conf',D); shutil.copy(SRV+'/config/client.conf',D+'/config')
-v=open(SRV+'/config/easy-rsa.vars').read().replace('4096','2048'); open(D+'/config/easy-rsa.vars','w').write(v)
-open(D+'/fw-rules.sh','w').close()
-sh('docker','network','create',NET,check=True)
-m=lambda s,t,o='':['-v',f'{D}/{s}:{t}{o}']
-common=m('pki','/etc/openvpn/pki')+m('clients','/etc/openvpn/clients')+m('config','/etc/openvpn/config')+m('staticclients','/etc/openvpn/staticclients')+m('server.conf','/etc/openvpn/server.conf')+m('run','/etc/openvpn/run')
-sh('docker','run','-d','--name','rel-ovpn','--network',NET,'--cap-add','NET_ADMIN','--device','/dev/net/tun','--sysctl','net.ipv4.ip_forward=1','--restart','always','-e','TRUST_SUB=10.0.70.0/24','-e','GUEST_SUB=10.0.71.0/24','-e','HOME_SUB=192.168.88.0/24',*common,*m('log','/var/log/openvpn'),*m('fw-rules.sh','/opt/app/fw-rules.sh'),SRV_IMG,check=True)
-sock=lambda: sh('docker','exec','rel-ovpn','sh','-c','test -S /etc/openvpn/run/mi.sock && pgrep openvpn').returncode==0
-ok('server starts with a new PKI',wait(sock,240),sh('docker','logs','--tail','15','rel-ovpn').stdout)
-sh('docker','run','-d','--name','rel-ui','--network',NET,'--restart','always','-p','127.0.0.1:18080:8080','-e','OPENVPN_ADMIN_USERNAME=admin','-e','OPENVPN_ADMIN_PASSWORD='+PW,*common,*m('log','/etc/openvpn/log',':ro'),*m('log','/var/log/openvpn',':ro'),*m('db','/opt/openvpn-ui/db'),*m('pki','/usr/share/easy-rsa/pki'),UI,check=True)
-def alive():
-    try: return urllib.request.urlopen(URL+'/login',timeout=3).status==200
-    except Exception: return False
-ok('UI answers',wait(alive,40),sh('docker','logs','--tail','15','rel-ui').stdout)
-a=B(); s,b,u=a.login('admin'); ok('admin logs in',u.endswith('/'),u)
-ok('start page shows the OpenVPN version',re.search(rb'OpenVPN 2\.\d',b),'')
-for p in('/certificates','/profile','/settings','/ov/config','/ov/clientconfig','/easyrsa/config','/dangerzone','/monitor','/auditlog','/logs','/api-docs','/api/docs/index.html'):
-    s,b,u=a.req(p); ok('page '+p,s==200 and u.endswith(p) and b'template:' not in b,(s,u))
-s,b,_=a.req('/logs'); ok('log page has lines',b'Initialization Sequence Completed' in b)
-def create_cert(n,tfa=''):
-    f=next(f for f in Forms(a.req('/certificates')[1].decode()).forms if 'Name' in f['f'])['f']
-    f.update(Name=n,staticip='',passphrase='',TFAName=tfa,TFAIssuer='Test' if tfa else '')
-    s,b,_=a.req('/certificates',f); return b
-def profile(n,who=None):
-    s,b,_=(who or a).req('/certificates/'+n)
-    t=re.sub(r'(?m)^remote .*','remote rel-ovpn 1194',b.decode(errors='replace')); p=f'{D}/prof/{n}.ovpn'; open(p,'w').write(t); return p,s
-for n,t in(('alice','alice'),('bob','bob'),('bob2','bob2')):
-    b=create_cert(n,t); ok('create certificate '+n,b'alert-success' in b,re.findall(rb'alert-\w+',b))
-def new_user(n,pw=PW,rep=None): return a.req('/profile/create',dict(NewLogin=n,NewName=n,NewEmail=n+'@example.org',NewPassword=pw,NewRepassword=rep or pw))[1]
-def uid(n): return re.search(r'/profile/edit/(\d+)"(?:(?!/profile/edit/).)*?'+n+'@example.org',a.req('/profile')[1].decode(),re.S)
-new_user('u-alice'); new_user('u-other')
-i=uid('u-alice'); ok('users created',i and uid('u-other'))
-s,b,_=a.req('/profile/cert/assign',{'userID':i[1],'certName':'alice'}); ok('assign certificate',b'alert-success' in b)
-al=B(); al.login('u-alice'); ot=B(); ot.login('u-other')
-s,b,_=al.req('/displayimage/alice'); ok('owner gets the QR code',s==200 and b[:4]==b'\x89PNG',(s,b[:20]))
-s,b,_=ot.req('/displayimage/alice'); ok('other user gets no QR code',s==403 and b'PNG' not in b,(s,b[:20]))
-s,b,_=ot.req('/certificates/alice'); ok('other user gets no profile',s==403,s)
-p,s=profile('alice',al); r,l=tun(p); ok('client connects',r,l)
-old=i[1]; a.req('/profile/delete/'+old,{}); s,b,u=al.req('/profile'); ok('session of the deleted user ends',u.endswith('/login'),u)
-new_user('u-next'); n=uid('u-next'); ok('new user has a new ID',n and n[1]!=old,(old,n and n[1]))
-s,b,u=al.req('/profile'); ok('old session does not become the new user',u.endswith('/login'),u)
-nx=B(); nx.login('u-next'); s,b,_=nx.req('/certificates/alice'); ok('new user does not get the certificate',s==403,s)
-def act(kind,n):
-    h=a.req('/certificates')[1].decode(); m=re.search(rf'action="(/certificates/{kind}/{n}/[^"]+)"',h)
-    return a.req(m[1],{})[1] if m else b'no form'
-b=act('renew','alice'); ok('renew',b'alert-success' in b,b[:80] if len(b)<100 else re.findall(rb'alert-\w+',b)); p2,_=profile('alice'); r,l=tun(p2); ok('renewed client connects',r,l)
-bp,_=profile('bob'); r,l=tun(bp); ok('bob connects before revocation',r,l)
-b=act('revoke','bob'); ok('revoke',b'alert-success' in b,re.findall(rb'alert-\w+',b)); r,l=tun(bp); ok('revoked client is rejected',not r,l)
-b=act('burn','bob'); ok('remove',b'alert-success' in b,re.findall(rb'alert-\w+',b))
-sec=sh('docker','exec','rel-ui','cat','/etc/openvpn/clients/oath.secrets').stdout; names=[x.split(':')[0] for x in sec.split()]
-ok('only the 2FA secret of bob is gone',names==['alice','bob2'],names)
-r,l=tun(bp); ok('revoked client is rejected after removal',not r,l)
-s,b,_=a.req('/certificates/revoke/bob2/FFFF/bob2',{}); ok('failed revocation is reported',b'alert-danger' in b,re.findall(rb'alert-\w+',b))
-f=next(f for f in Forms(a.req('/ov/config')[1].decode()).forms if 'Port' in f['f'])['f']
-s,b,_=a.req('/ov/config',f); ok('save server config',b'alert-success' in b,re.findall(rb'alert-\w+[^<]*',b)); time.sleep(3)
-ok('server accepts the config of the UI',wait(sock,40),sh('docker','logs','--tail','8','rel-ovpn').stderr)
-p2,_=profile('alice'); r,l=tun(p2); ok('client connects after saving',r,l)
-log=sh('docker','logs','rel-ui'); log=log.stdout+log.stderr
-ok('no secrets or panics in the UI log',not re.search(r'panic|goroutine|\$2[aby]\$|\$s2\$|\$argon|'+re.escape(PW),log),re.findall(r'.*(?:panic|goroutine).*',log)[:3])
-ok('web process is unprivileged',sh('docker','exec','rel-ui','sh','-c',"ps -o user,comm | grep openvpn-ui").stdout.split()[:1]==['openvpn-'] or 'root' not in sh('docker','exec','rel-ui','sh','-c',"ps -o user,comm | grep '[o]penvpn-ui$'").stdout)
-print('FAILS',fails); cleanup(); sys.exit(bool(fails))
+    """Collects the forms of a page with the values a browser would send."""
+
+    def __init__(self, page):
+        super().__init__()
+        self.forms, self.form, self.select, self.textarea = [], None, None, None
+        self.feed(page.decode())
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        name = attrs.get('name')
+        if tag == 'form':
+            self.form = {}
+            self.forms.append(self.form)
+        if self.form is None:
+            return
+        if tag == 'input' and name and (attrs.get('type') not in ('checkbox', 'radio') or 'checked' in attrs):
+            self.form[name] = attrs.get('value') or ''
+        elif tag == 'select':
+            self.select = name
+        elif tag == 'option' and self.select and ('selected' in attrs or self.select not in self.form):
+            self.form[self.select] = attrs.get('value') or ''
+        elif tag == 'textarea' and name:
+            self.textarea = name
+            self.form[name] = ''
+
+    def handle_endtag(self, tag):
+        if tag in ('form', 'select', 'textarea'):
+            setattr(self, tag, None)
+
+    def handle_data(self, data):
+        if self.form is not None and self.textarea:
+            self.form[self.textarea] += data
+
+    def having(self, field):
+        return next(form for form in self.forms if field in form)
+
+
+class Browser:
+    """A session in the UI. Sends the token of the last page with every POST."""
+
+    def __init__(self, user=None):
+        self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        self.token = self.url = ''
+        self.status = 0
+        if user:
+            self.open('/login')
+            self.open('/login', {'login': user, 'password': PASSWORD})
+
+    def open(self, path, data=None):
+        if data is not None:
+            data = urllib.parse.urlencode({**data, '_xsrf': self.token}).encode()
+        try:
+            response = self.opener.open(URL + urllib.parse.quote(path, safe='/?=&%'), data, timeout=120)
+        except urllib.error.HTTPError as error:
+            response = error
+        body = response.read()
+        self.status, self.url = response.status, response.geturl()
+        token = re.search(rb'name="_xsrf" value="([0-9a-f]+)"', body)
+        if token:
+            self.token = token[1].decode()
+        return body
+
+
+class Stack:
+    def __init__(self, work, server_repo):
+        self.work, self.repo = Path(work).resolve(), Path(server_repo).resolve()
+        self.ui_image, self.server_image = os.environ['UI_IMAGE'], os.environ['SERVER_IMAGE']
+        self.failed = 0
+        self.admin = None
+
+    def check(self, name, passed, info=''):
+        print(f'PASS {name}' if passed else f'FAIL {name}  [{str(info)[:300]}]', flush=True)
+        self.failed += not passed
+
+    # --- containers ---
+
+    def cleanup(self):
+        docker('rm', '-f', SERVER, UI, CLIENT)
+        docker('network', 'rm', NETWORK)
+        if self.work.is_dir():  # the files belong to the users of the containers
+            docker('run', '--rm', '-v', f'{self.work}:/work', '--entrypoint', 'find', self.ui_image,
+                   '/work', '-mindepth', '1', '-delete')
+
+    def prepare(self):
+        for name in ('pki', 'clients', 'config', 'staticclients', 'log', 'run', 'db', 'profiles'):
+            (self.work / name).mkdir(parents=True, exist_ok=True)
+        shutil.copy(self.repo / 'server.conf', self.work)
+        shutil.copy(self.repo / 'config/client.conf', self.work / 'config')
+        variables = (self.repo / 'config/easy-rsa.vars').read_text()
+        (self.work / 'config/easy-rsa.vars').write_text(variables.replace('4096', '2048'))  # faster DH parameters
+        (self.work / 'fw-rules.sh').touch()
+        docker('network', 'create', NETWORK, check=True)
+
+    def mounts(self, *extra):
+        shared = [(name, f'/etc/openvpn/{name}')
+                  for name in ('pki', 'clients', 'config', 'staticclients', 'server.conf', 'run')]
+        return [arg for source, target in (*shared, *extra) for arg in ('-v', f'{self.work}/{source}:{target}')]
+
+    def server_ready(self):
+        return docker('exec', SERVER, 'sh', '-c',
+                      'test -S /etc/openvpn/run/mi.sock && pgrep openvpn').returncode == 0
+
+    @staticmethod
+    def ui_ready():
+        try:
+            return urllib.request.urlopen(URL + '/login', timeout=3).status == 200
+        except OSError:
+            return False
+
+    def start(self):
+        docker('run', '-d', '--name', SERVER, '--network', NETWORK, '--restart', 'always',
+               '--cap-add', 'NET_ADMIN', '--device', '/dev/net/tun', '--sysctl', 'net.ipv4.ip_forward=1',
+               '-e', 'TRUST_SUB=10.0.70.0/24', '-e', 'GUEST_SUB=10.0.71.0/24', '-e', 'HOME_SUB=192.168.88.0/24',
+               *self.mounts(('log', '/var/log/openvpn'), ('fw-rules.sh', '/opt/app/fw-rules.sh:ro')),
+               self.server_image, check=True)
+        self.check('server starts with a new PKI', wait(self.server_ready, 240), logs(SERVER, '--tail', '15'))
+        docker('run', '-d', '--name', UI, '--network', NETWORK, '--restart', 'always', '-p', '127.0.0.1:18080:8080',
+               '-e', 'OPENVPN_ADMIN_USERNAME=admin', '-e', f'OPENVPN_ADMIN_PASSWORD={PASSWORD}',
+               *self.mounts(('log', '/etc/openvpn/log:ro'), ('log', '/var/log/openvpn:ro'),
+                            ('db', '/opt/openvpn-ui/db'), ('pki', '/usr/share/easy-rsa/pki')),
+               self.ui_image, check=True)
+        self.check('UI answers', wait(self.ui_ready, 40), logs(UI, '--tail', '15'))
+
+    def connects(self, profile):
+        """Starts a VPN client and returns whether it connects, and the end of its log."""
+        docker('rm', '-f', CLIENT)
+        docker('run', '-d', '--name', CLIENT, '--network', NETWORK, '--cap-add', 'NET_ADMIN',
+               '--device', '/dev/net/tun', '-v', f'{profile}:/client.ovpn:ro', '--entrypoint', 'openvpn',
+               self.server_image, '--config', '/client.ovpn', '--connect-retry-max', '2', '--connect-timeout', '8',
+               check=True)
+        connected = wait(lambda: CONNECTED in logs(CLIENT), 20)
+        log = logs(CLIENT)[-600:]
+        docker('rm', '-f', CLIENT)
+        return connected, log
+
+    # --- actions in the UI ---
+
+    def create_certificate(self, name):
+        form = Forms(self.admin.open('/certificates')).having('Name')
+        form.update(Name=name, staticip='', passphrase='', TFAName=name, TFAIssuer='Test')
+        return self.admin.open('/certificates', form)
+
+    def certificate_action(self, action, name):
+        page = self.admin.open('/certificates').decode()
+        path = re.search(rf'action="(/certificates/{action}/{name}/[^"]+)"', page)
+        return self.admin.open(path[1], {}) if path else b'no form'
+
+    def profile(self, name, browser=None):
+        body = (browser or self.admin).open(f'/certificates/{name}').decode(errors='replace')
+        path = self.work / 'profiles' / f'{name}.ovpn'
+        path.write_text(re.sub(r'(?m)^remote .*', f'remote {SERVER} 1194', body))
+        return path
+
+    def create_user(self, name):
+        self.admin.open('/profile/create', dict(NewLogin=name, NewName=name, NewEmail=f'{name}@example.org',
+                                                NewPassword=PASSWORD, NewRepassword=PASSWORD))
+        return self.user_id(name)
+
+    def user_id(self, name):
+        found = re.search(rf'/profile/edit/(\d+)"(?:(?!/profile/edit/).)*?{name}@example\.org',
+                          self.admin.open('/profile').decode(), re.S)
+        return found and found[1]
+
+    # --- checks ---
+
+    def check_pages(self):
+        self.admin = Browser('admin')
+        self.check('admin logs in', self.admin.url.endswith('/'), self.admin.url)
+        self.check('start page shows the OpenVPN version', re.search(rb'OpenVPN 2\.\d', self.admin.open('/')))
+        for path in PAGES:
+            body = self.admin.open(path)
+            self.check(f'page {path}', self.admin.status == 200 and self.admin.url.endswith(path)
+                       and b'template:' not in body, (self.admin.status, self.admin.url))
+        self.check('log page has lines', CONNECTED.encode() in self.admin.open('/logs'))
+
+    def check_access(self):
+        for name in ('alice', 'bob', 'bob2'):
+            body = self.create_certificate(name)
+            self.check(f'create certificate {name}', b'alert-success' in body, alerts(body))
+        owner_id, other_id = self.create_user('u-alice'), self.create_user('u-other')
+        self.check('users created', owner_id and other_id)
+        body = self.admin.open('/profile/cert/assign', {'userID': owner_id, 'certName': 'alice'})
+        self.check('assign certificate', b'alert-success' in body, alerts(body))
+
+        owner, other = Browser('u-alice'), Browser('u-other')
+        body = owner.open('/displayimage/alice')
+        self.check('owner gets the QR code', owner.status == 200 and body.startswith(b'\x89PNG'), owner.status)
+        body = other.open('/displayimage/alice')
+        self.check('other user gets no QR code', other.status == 403 and b'PNG' not in body, other.status)
+        other.open('/certificates/alice')
+        self.check('other user gets no profile', other.status == 403, other.status)
+        self.check('client connects', *self.connects(self.profile('alice', owner)))
+
+        self.admin.open(f'/profile/delete/{owner_id}', {})
+        owner.open('/profile')
+        self.check('session of the deleted user ends', owner.url.endswith('/login'), owner.url)
+        next_id = self.create_user('u-next')
+        self.check('new user has a new ID', next_id and next_id != owner_id, (owner_id, next_id))
+        owner.open('/profile')
+        self.check('old session does not become the new user', owner.url.endswith('/login'), owner.url)
+        new = Browser('u-next')
+        new.open('/certificates/alice')
+        self.check('new user does not get the certificate', new.status == 403, new.status)
+
+    def check_revocation(self):
+        body = self.certificate_action('renew', 'alice')
+        self.check('renew', b'alert-success' in body, alerts(body))
+        self.check('renewed client connects', *self.connects(self.profile('alice')))
+        bob = self.profile('bob')
+        self.check('bob connects before revocation', *self.connects(bob))
+        body = self.certificate_action('revoke', 'bob')
+        self.check('revoke', b'alert-success' in body, alerts(body))
+        connected, log = self.connects(bob)
+        self.check('revoked client is rejected', not connected, log)
+        body = self.certificate_action('burn', 'bob')
+        self.check('remove', b'alert-success' in body, alerts(body))
+        secrets = docker('exec', UI, 'cat', '/etc/openvpn/clients/oath.secrets').stdout.split()
+        names = [line.split(':')[0] for line in secrets]
+        self.check('only the 2FA secret of bob is gone', names == ['alice', 'bob2'], names)
+        connected, log = self.connects(bob)
+        self.check('revoked client is rejected after removal', not connected, log)
+        body = self.admin.open('/certificates/revoke/bob2/FFFF/bob2', {})
+        self.check('failed revocation is reported', b'alert-danger' in body, alerts(body))
+
+    def check_server_config(self):
+        body = self.admin.open('/ov/config', Forms(self.admin.open('/ov/config')).having('Port'))
+        self.check('save server config', b'alert-success' in body, alerts(body))
+        time.sleep(3)  # the UI stops the server, then Docker starts it again
+        self.check('server accepts the config of the UI', wait(self.server_ready, 40), logs(SERVER, '--tail', '8'))
+        self.check('client connects after saving', *self.connects(self.profile('alice')))
+
+    def check_process(self):
+        leak = re.search(r'panic|goroutine|\$2[aby]\$|\$s2\$|\$argon|' + re.escape(PASSWORD), logs(UI))
+        self.check('no secrets or panics in the UI log', not leak, 'a pattern matched, see the container log')
+        users = docker('exec', UI, 'sh', '-c', "ps -o user,args | grep '[.]/openvpn-ui$'").stdout.split('\n')[:-1]
+        self.check('web process is unprivileged', users and not any(line.startswith('root') for line in users), users)
+
+    def run(self):
+        try:
+            self.cleanup()
+            self.prepare()
+            self.start()
+            self.check_pages()
+            self.check_access()
+            self.check_revocation()
+            self.check_server_config()
+            self.check_process()
+        except Exception as error:  # a stopped test is a failed test
+            self.check('test runs to the end', False, repr(error))
+        finally:
+            self.cleanup()
+        print('FAILS', self.failed)
+        return bool(self.failed)
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    sys.exit(Stack(*sys.argv[1:]).run())
