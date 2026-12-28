@@ -29,6 +29,7 @@ OpenVPN server web administration interface — quick to deploy, easy to use.
 - Admin credentials passed via environment variables
 - Google OAuth 2.0 login support
 - Alpine Linux base, Go 1.27.5, Beego 2.3.10, EasyRSA 3.x, OpenSSL 3.x
+- **v0.10.1**: Security release — clients with a static IP in the guest network now use the VPN, before their traffic went past it. **Check the page "Certificates" after the update**, it lists existing clients that need one more line. The monitor shows one session for each connection.
 - **v0.10.0**: Two-factor authentication for the login to the UI — authenticator app or codes by email, recovery codes, optional or required for all users. **Change the image tag from `0.9` to `0.10`, the tag `0.9` gets no more updates.** Back up the new file `2fa.key` together with `data.db`.
 - **v0.9.11**: Security release — a login is locked for 15 minutes after 5 failures, and addresses in the audit log cannot be forged. **Behind a reverse proxy, set `OPENVPN_UI_TRUSTED_PROXIES` to its address.** From v0.9.10, only the image changes.
 - **v0.9.10**: Bugfix release — the editor works on the pages "Logs" and "EasyRSA vars", follows the dark theme and can be used with the keyboard. New: the start page shows the version of the `openvpn-server` image, which needs v0.6.5. From v0.9.9, only the image changes.

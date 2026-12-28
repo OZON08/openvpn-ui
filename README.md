@@ -395,8 +395,8 @@ unset OPENVPN_ADMIN_PASSWORD
 |---|---|---|
 | `0.10` | every 0.10 release and security fix | servers, recommended |
 | `0.9` | nothing anymore, it stays on 0.9.11 | please change to `0.10` |
-| `0.10.0` | rebuilds with updated Alpine packages, but only while it is the newest version | staying on one version. It gets no fixes after the next release, and never fixes in Go code, they are released as `0.10.0.1` |
-| `0.10.0-` and a date | nothing, it is fixed. Exists from the first rebuild of a version on | going back to an earlier image |
+| `0.10.1` | rebuilds with updated Alpine packages, but only while it is the newest version | staying on one version. It gets no fixes after the next release, and never fixes in Go code, they are released as `0.10.1.1` |
+| `0.10.1-` and a date | nothing, it is fixed. Exists from the first rebuild of a version on | going back to an earlier image |
 | `latest` | every release and security fix | trying it out |
 | `dev` | every change on `main`, amd64 only | testing |
 

@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-const Version = "0.10.0"
+const Version = "0.10.1"
 
 var versionFormat = regexp.MustCompile(`^\d+(\.\d+)+$`)
 

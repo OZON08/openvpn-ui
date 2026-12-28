@@ -1,5 +1,5 @@
 // Package routers defines application routes
-// @APIVersion 0.10.0
+// @APIVersion 0.10.1
 // @Title OpenVPN API
 // @Description REST API allows you to control and monitor your OpenVPN server
 // License Apache 2.0

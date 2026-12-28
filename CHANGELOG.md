@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-28
+
+### Upgrade notes
+
+- **Open the page "Certificates" after the update.** If it lists clients whose traffic may not use the VPN, add the shown line to their file in `staticclients`. It applies from the next connection on, without a restart of the server and without new certificates.
+- From 0.10.0, nothing else changes. The image tag `0.10` and `openvpn-server` v0.6.5 stay, and you can go back to 0.10.0 with the same database.
+- From an earlier version, follow the upgrade notes of 0.10.0 below.
+
 ### Fixed
 
 - **Clients in the guest network use the VPN** — with a static IP outside the network of the server, such as `10.0.71.33`, a client connected but could not set its routes, so its traffic went past the VPN. New certificates get the missing `route-gateway` line. The page "Certificates" lists existing clients without it and the line to add. The certificates stay as they are.
