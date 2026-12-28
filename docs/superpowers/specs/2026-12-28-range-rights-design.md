@@ -102,6 +102,7 @@ line with `-I` comes first, so the owner of the server can make an exception on 
 | File refused while running | the last rules stay, `access.state` names the line |
 | File refused or missing at the start | the last applied copy in `run/access.conf` is used |
 | No file and no copy | no rights per range, as today |
+| File refused at the start, and no valid copy | the container stops with a message, because clients would have more access than intended |
 | `iptables` fails at the start | the container stops with a message, as with the existing rules |
 | `iptables` fails while running | the last rules stay, `access.state` says so |
 
