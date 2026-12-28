@@ -7,10 +7,12 @@
 {{define "body"}}
 {{template "common/alert.html" .}}
 {{if .networksError}}<div class="alert alert-warning" role="alert">{{.networksError}}</div>{{end}}
+{{if .access.Error}}<div class="alert alert-danger" role="alert">{{t $.Lang "The server refused the access rights"}} ({{.access.Error}}). {{t $.Lang "The last ones still apply. The log of openvpn-server says more."}}</div>{{end}}
+{{if .access.ByHand}}<div class="alert alert-warning" role="alert">{{t $.Lang "The file config/access.conf was not written by OpenVPN UI and is not changed. To choose the access rights here, remove it and save a range. Until then, the server keeps the rights of the file."}}</div>{{end}}
 {{if .inPool}}
 <div class="alert alert-warning" role="alert">
   <p>{{t $.Lang "The server also gives out addresses of these ranges dynamically:"}} {{range $i, $r := .inPool}}{{if $i}}, {{end}}{{.Name}}{{end}}.
-     {{t $.Lang "A client cannot connect while another one has its static IP."}}</p>
+     {{t $.Lang "A client cannot connect while another one has its static IP."}}{{if .restrictedInPool}} {{t $.Lang "Such a client also gets the access rights of the range."}}{{end}}</p>
   {{if .poolAdvice}}
   <p>{{t $.Lang "These lines keep the dynamic addresses out of your ranges. Enter them under"}} <a class="alert-link" href="{{urlfor "OVConfigController.Get"}}">OpenVPN Server</a>:</p>
   <ul>
@@ -21,6 +23,18 @@
   {{else}}<p class="mb-0">{{t $.Lang "Make the ranges smaller, so that room is left for dynamic addresses."}}</p>{{end}}
 </div>
 {{end}}
+
+{{with .hints}}{{if or .HomeDNS .InternetDNS .IPv6 .Behind}}
+<div class="alert alert-warning" role="alert">
+  <p>{{t $.Lang "Please note for your access rights:"}}</p>
+  <ul class="mb-0">
+    {{if .HomeDNS}}<li>{{t $.Lang "Clients with \"Only home network\" do not reach these DNS servers:"}} {{range $i, $d := .HomeDNS}}{{if $i}}, {{end}}{{$d}}{{end}}. {{t $.Lang "Without a DNS server in the home network or on the VPN server, they cannot resolve names."}}</li>{{end}}
+    {{if .InternetDNS}}<li>{{t $.Lang "Clients with \"Only internet\" do not reach these DNS servers:"}} {{range $i, $d := .InternetDNS}}{{if $i}}, {{end}}{{$d}}{{end}}.</li>{{end}}
+    {{if .IPv6}}<li>{{t $.Lang "The access rights only cover IPv4, but the server also uses IPv6."}}</li>{{end}}
+    {{if .Behind}}<li>{{t $.Lang "The access rights do not cover the networks behind these clients:"}} {{range $i, $n := .Behind}}{{if $i}}, {{end}}{{$n}}{{end}}.</li>{{end}}
+  </ul>
+</div>
+{{end}}{{end}}
 
 <p>{{t $.Lang "A range is a named part of a network, for example for family, devices or guests. When you create a certificate or change an address, you pick a free address from it. The networks come from the server configuration."}}</p>
 
@@ -34,12 +48,13 @@
     <div class="table-responsive">
       <table class="table">
         <thead><tr>
-          <th scope="col">Name</th><th scope="col">{{t $.Lang "Addresses"}}</th><th scope="col">{{t $.Lang "Taken"}}</th><th scope="col">{{t $.Lang "Description"}}</th><th scope="col">{{t $.Lang "Actions"}}</th>
+          <th scope="col">Name</th><th scope="col">{{t $.Lang "Addresses"}}</th><th scope="col">{{t $.Lang "Access rights"}}</th><th scope="col">{{t $.Lang "Taken"}}</th><th scope="col">{{t $.Lang "Description"}}</th><th scope="col">{{t $.Lang "Actions"}}</th>
         </tr></thead>
         <tbody>
           {{range .Ranges}}<tr>
             <th scope="row">{{.Name}}</th>
             <td>{{.First}} – {{.Last}}</td>
+            <td>{{.Rights}}{{if .State}} <span class="badge {{if .Active}}bg-success{{else}}bg-warning{{end}}">{{.State}}</span>{{end}}{{if .Note}}<br><small class="text-muted">{{.Note}}</small>{{end}}</td>
             <td>{{.Taken}} {{t $.Lang "of"}} {{.Size}}</td>
             <td>{{.Description}}</td>
             <td>
@@ -106,6 +121,18 @@
         {{if eq .errorField "last"}}<p class="field-error" id="range-last-error" role="alert">{{.errorText}}</p>{{end}}
         <small class="form-text text-muted" id="range-last-help">{{t $.Lang "In the same network, at most 512 addresses."}}</small>
       </div>
+      <fieldset class="form-group"{{if eq .errorField "access"}} aria-describedby="range-access-error"{{else if not .access.Supported}} aria-describedby="range-access-server"{{end}}>
+        <legend class="field-legend">{{t $.Lang "Access rights"}}</legend>
+        {{if eq .errorField "access"}}<p class="field-error" id="range-access-error" role="alert">{{.errorText}}</p>{{end}}
+        {{if not .access.Supported}}<p class="form-text text-muted" id="range-access-server">{{t $.Lang "Restrictions need openvpn-server 0.7.0 or newer."}}</p>{{end}}
+        {{range .accessChoices}}
+        <div class="form-check">
+          <input type="radio" class="form-check-input" id="range-access-{{.Value}}" name="access" value="{{.Value}}" aria-describedby="range-access-{{.Value}}-help"{{if .Checked}} checked{{end}}{{if .Disabled}} disabled{{end}}>
+          <label class="form-check-label" for="range-access-{{.Value}}">{{.Label}}</label>
+          <small class="form-text text-muted" id="range-access-{{.Value}}-help">{{.Help}}</small>
+        </div>
+        {{end}}
+      </fieldset>
       <div class="form-group">
         <label for="range-description">{{t $.Lang "Description (optional)"}}</label>
         <input type="text" class="form-control" id="range-description" name="description" value="{{.form.Description}}" maxlength="255" autocomplete="off">

@@ -191,13 +191,18 @@ func (s StaticClients) write(name, content string) error {
 		}
 		return nil
 	}
-	file, err := os.CreateTemp(s.dir, staticClientTemp)
+	return replaceFile(path, content)
+}
+
+// replaceFile writes a file for the server at once, so nobody reads a part of it.
+func replaceFile(path, content string) error {
+	file, err := os.CreateTemp(filepath.Dir(path), staticClientTemp)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = os.Remove(file.Name()) }()
 	_, err = file.WriteString(content)
-	// OpenVPN reads the file as nobody. It holds no secrets.
+	// OpenVPN reads the files as nobody. They hold no secrets.
 	if err = errors.Join(err, file.Chmod(0o644), file.Close()); err != nil {
 		return err
 	}

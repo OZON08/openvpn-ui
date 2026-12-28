@@ -17,8 +17,8 @@ from stack import CONNECTED, NETWORK, PASSWORD, URL, Browser, Forms, Stack, dock
 # name, static IP and days until the certificate expires
 CERTIFICATES = (('Alice', '10.0.70.7', 825), ('The-Mad-Hatter', '10.0.71.33', 825), ('The-March-Hare', '', 825),
                 ('Dormouse', '', 20), ('White-Rabbit', '', 825))
-RANGES = (('Family', '10.0.70.5', '10.0.70.49', 'Phones and laptops at home'), ('Devices', '10.0.70.50', '10.0.70.99', 'Cameras and sensors'),
-          ('Guests', '10.0.71.10', '10.0.71.59', 'Friends on a visit'))
+RANGES = (('Family', '10.0.70.5', '10.0.70.49', 'Phones and laptops at home', 'full'), ('Devices', '10.0.70.50', '10.0.70.99', 'Cameras and sensors', 'home'),
+          ('Guests', '10.0.71.10', '10.0.71.59', 'Friends on a visit', 'internet'))
 CONNECTED_CLIENTS = {'Alice': 4000, 'The-March-Hare': 1500}  # packets to send
 
 
@@ -60,8 +60,8 @@ class Demo(Stack):
     def fill(self):
         self.admin = Browser('admin')
         self.admin.open('/ranges')
-        for name, first, last, text in RANGES:
-            page = self.admin.open('/ranges', dict(name=name, first=first, last=last, description=text))
+        for name, first, last, text, access in RANGES:
+            page = self.admin.open('/ranges', dict(name=name, first=first, last=last, description=text, access=access))
             self.expect(f'range {name}', b'alert-success' in page)
         for certificate in CERTIFICATES:
             self.create(*certificate)

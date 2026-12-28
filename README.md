@@ -26,6 +26,7 @@ Quick to deploy and easy to use, makes work with small OpenVPN environments a br
 * Easy to **generate**, **download**, **renew**, **revoke**, **delete** and **view** client certificates
 * Client can have secret **passphrase** and **static IP** assigned during client certificate generation
 * [IP ranges](#ip-ranges) with names, for example for family, devices and guests, to pick a free static IP from. The static IP of a client can be changed later
+* [Access rights for each range](#access-rights-of-a-range): home network and internet, only the home network, or only the internet
 * Two factor authentication (**[2FA/MFA](https://github.com/OZON08/openvpn-ui#two-factor-authentication-2fa)**) support for VPN connections
 * [Two-factor authentication for the login to the UI](#two-factor-authentication-for-the-login), with an authenticator app or codes by email, optional or required for all users
 * **Change predefined EasyRSA vars** including certificates and CRL expiration time
@@ -85,13 +86,10 @@ A container with `network_mode: service:openvpn` loses its network when `openvpn
 ```yaml
     openvpn-ui:
        container_name: openvpn-ui
-       image: ozon08/openvpn-ui:0.11
+       image: ozon08/openvpn-ui:0.12
        environment:
            - OPENVPN_ADMIN_USERNAME={{ ovpnui_user }}
            - OPENVPN_ADMIN_PASSWORD={{ ovpnui_password }}
-           # Optional, the same values as in the container of the server. They name the rights on the page "IP ranges"
-           - TRUST_SUB=10.0.70.0/24
-           - GUEST_SUB=10.0.71.0/24
        ports:
            - "8080:8080/tcp"
        volumes:
@@ -118,7 +116,7 @@ version: "3.5"
 services:
     openvpn:
        container_name: openvpn
-       image: ozon08/openvpn-server:0.6
+       image: ozon08/openvpn-server:0.7
        ports: 
           - "1194:1194/udp"
        environment:
@@ -144,7 +142,7 @@ services:
 
     openvpn-ui:
        container_name: openvpn-ui
-       image: ozon08/openvpn-ui:0.11
+       image: ozon08/openvpn-ui:0.12
        environment:
            - OPENVPN_ADMIN_USERNAME=admin
            - OPENVPN_ADMIN_PASSWORD=gagaZush
@@ -225,7 +223,7 @@ iptables -A FORWARD -d 10.0.70.77 -s 10.0.70.88 -j DROP
 Images have an SBOM in SPDX format and a provenance record attached. Show the package list with:
 
 ```shell
-docker buildx imagetools inspect ozon08/openvpn-ui:0.11 --format '{{ json .SBOM }}'
+docker buildx imagetools inspect ozon08/openvpn-ui:0.12 --format '{{ json .SBOM }}'
 ```
 
 #### Run this image using the Dockerfile
@@ -246,7 +244,7 @@ docker run \
 -e OPENVPN_ADMIN_USERNAME='admin' \
 -e OPENVPN_ADMIN_PASSWORD='gagaZush' \
 -p 8080:8080/tcp \
-ozon08/openvpn-ui:0.11
+ozon08/openvpn-ui:0.12
 ```
 
 Run the OpenVPN Server image:
@@ -268,7 +266,7 @@ docker run  --interactive --tty --rm \
   -v ./fw-rules.sh:/opt/app/fw-rules.sh \
   -v ./server.conf:/etc/openvpn/server.conf \
   -v ./run:/etc/openvpn/run \
-  --device /dev/net/tun --sysctl net.ipv4.ip_forward=1 ozon08/openvpn-server:0.6
+  --device /dev/net/tun --sysctl net.ipv4.ip_forward=1 ozon08/openvpn-server:0.7
 ```
   </details>
 
@@ -397,10 +395,10 @@ unset OPENVPN_ADMIN_PASSWORD
 
 | Tag | Moves to | Use it for |
 |---|---|---|
-| `0.11` | every 0.11 release and security fix | servers, recommended |
-| `0.10`, `0.9` | nothing anymore, they stay on 0.10.1 and 0.9.11 | please change to `0.11` |
-| `0.11.0` | rebuilds with updated Alpine packages, but only while it is the newest version | staying on one version. It gets no fixes after the next release, and never fixes in Go code, they are released as `0.11.0.1` |
-| `0.11.0-` and a date | nothing, it is fixed. Exists from the first rebuild of a version on | going back to an earlier image |
+| `0.12` | every 0.12 release and security fix | servers, recommended |
+| `0.11`, `0.10`, `0.9` | nothing anymore, they stay on 0.11.0, 0.10.1 and 0.9.11 | please change to `0.12` |
+| `0.12.0` | rebuilds with updated Alpine packages, but only while it is the newest version | staying on one version. It gets no fixes after the next release, and never fixes in Go code, they are released as `0.12.0.1` |
+| `0.12.0-` and a date | nothing, it is fixed. Exists from the first rebuild of a version on | going back to an earlier image |
 | `latest` | every release and security fix | trying it out |
 | `dev` | every change on `main`, amd64 only | testing |
 
@@ -463,10 +461,10 @@ docker inspect --format='{{json .Config.Labels}}' openvpn-ui
 ```shell
 docker tag $(docker inspect --format='{{.Image}}' openvpn-ui) local/openvpn-ui:backup
 ```
-3. Make sure your docker-compose.yml file is up to date with **desired new version** of image. The tag `0.11` gets every 0.11 release, a tag such as `0.10` stays on 0.10:
+3. Make sure your docker-compose.yml file is up to date with **desired new version** of image. The tag `0.12` gets every 0.12 release, a tag such as `0.10` stays on 0.10:
 ```shell
 admin@aws3:~/openvpn $ cat docker-compose.yml | grep image
-       image: ozon08/openvpn-ui:0.11
+       image: ozon08/openvpn-ui:0.12
 admin@aws3:~/openvpn $
 ```
 During the next container start, docker will use image tag from this file to deploy new container.
@@ -474,11 +472,11 @@ During the next container start, docker will use image tag from this file to dep
 ##### Upgrade Steps
 1. Pull new image to your host. Old image will be replaced:
 ```shell
-docker pull ozon08/openvpn-ui:0.11
+docker pull ozon08/openvpn-ui:0.12
 ```
 2. Confirm new image is pulled with desired version:
 ```shell
-docker inspect --format='{{json .Config.Labels}}' ozon08/openvpn-ui:0.11
+docker inspect --format='{{json .Config.Labels}}' ozon08/openvpn-ui:0.12
 {"maintainer":"Mr.Philipp <d3vilh@github.com>","version":"0.9.4"}
 ```
 3. Stop and remove old container:
@@ -581,6 +579,7 @@ And you are done with the upgrade process.
   | **0.9.7** | user_certificate      | new table                     | Profile > Certificate Assignments |
   | **0.10.0** | second_factor, recovery_code, login_policy | new tables | Profile > Two-factor authentication |
   | **0.11.0** | ip_range | new table | Configuration > IP ranges |
+  | **0.12.0** | ip_range | access | Configuration > IP ranges |
 
   </details>
 
@@ -598,15 +597,15 @@ docker rm openvpn-ui --force
 ```
 2. Remove updated openvpn-ui image:
 ```shell
-docker image rm ozon08/openvpn-ui:0.11
+docker image rm ozon08/openvpn-ui:0.12
 ```
 3. Restore old openvpn-ui image:
 ```shell
-docker tag local/openvpn-ui:backup ozon08/openvpn-ui:0.11
+docker tag local/openvpn-ui:backup ozon08/openvpn-ui:0.12
 ```
 4. Confirm you have old image version:
 ```shell
-docker inspect --format='{{json .Config.Labels}}' ozon08/openvpn-ui:0.11
+docker inspect --format='{{json .Config.Labels}}' ozon08/openvpn-ui:0.12
 {"maintainer":"Mr.Philipp <d3vilh@github.com>","version":"0.5"}
 ```
 
@@ -726,14 +725,36 @@ To change the address of an existing client, press `"Change IP"` on the `"Certif
 
 <img src="https://github.com/OZON08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Change-IP.png" alt="Change the static IP of a client" width="600" border="1" />
 
-**Access rights** belong to the network, not to the range: `openvpn-server` gives clients in `TRUST_SUB` full access and keeps clients in `GUEST_SUB` away from the home network. Set both variables in the container of OpenVPN UI too, and the page names the rights of each network. They only change this text.
-
 **Dynamic addresses:** by default, the server gives clients without a static IP any address of its network, also one of your ranges. A client cannot connect while another one has its static IP. The page warns about it and shows two lines for `server.conf` that keep the dynamic addresses out of your ranges, such as:
 
 ```shell
 server 10.0.70.0 255.255.255.0 nopool
 ifconfig-pool 10.0.70.100 10.0.70.254 255.255.255.0
 ```
+
+#### Access rights of a range
+
+With `openvpn-server` 0.7.0 or newer, you choose for each range what its clients reach:
+
+| Access rights | Home network | Internet | Other VPN clients | Services on the VPN server |
+|---|---|---|---|---|
+| Home network and internet | rights of the network | rights of the network | yes | yes |
+| Only home network | yes | no | no | yes |
+| Only internet | no | yes | no | only DNS |
+
+The rights of the network come from the server: clients in `TRUST_SUB` have full access, clients in `GUEST_SUB` do not reach the home network. A range can only restrict them further.
+
+* A change applies within a few seconds and disconnects nobody. The page shows it as active after the server has confirmed it.
+* The rights belong to the address. Give the clients of a restricted range a static IP, and keep the dynamic addresses out of it.
+* All traffic of the clients goes through the VPN by default. Clients with "Only home network" have no internet then while they are connected, and need a DNS server in the home network or on the VPN server. Without the VPN connection the rights do not apply.
+* The home network can still open connections to all clients, for example to a camera.
+* The rights only cover IPv4, and not the networks behind a client (`iroute`). The page warns about both. A proxy in the home network or on the server can still lead a client to the internet.
+* `HOME_SUB` in the container of the server says what the home network is.
+* OpenVPN UI keeps the ranges and their rights in its database. If it starts with a new, empty database, the restrictions are gone, so back up `data.db`.
+
+OpenVPN UI only hands over the addresses and rights in `config/access.conf`. The server checks them and builds the firewall rules itself, see [its README](https://github.com/OZON08/openvpn-server#access-rights-per-ip-range). A file that you wrote there by hand is not changed.
+
+With an older server, no restriction can be chosen. Set `TRUST_SUB` and `GUEST_SUB` in the container of OpenVPN UI too, and the page at least names the rights of each network.
 
 ### Firewall rules
 
@@ -1084,7 +1105,7 @@ Example docker-compose snippet adding the monitor env vars:
 
 ```yaml
     openvpn-ui:
-      image: ozon08/openvpn-ui:0.11
+      image: ozon08/openvpn-ui:0.12
       environment:
         - OPENVPN_ADMIN_USERNAME=admin
         - OPENVPN_ADMIN_PASSWORD=changeme

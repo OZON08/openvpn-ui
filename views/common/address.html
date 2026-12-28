@@ -4,7 +4,7 @@
     <option value="">{{t $.Lang "Dynamic, the server chooses"}}</option>
     {{if .currentAddress}}<option value="{{.currentAddress}}"{{if eq .currentAddress .chosenAddress}} selected{{end}}>{{.currentAddress}} ({{t $.Lang "current"}})</option>{{end}}
     {{range .addressRanges}}
-    <optgroup label="{{.Name}} ({{len .Free}} {{t $.Lang "free"}})">
+    <optgroup label="{{.Name}}{{if eq .Access "home"}}, {{t $.Lang "only home network"}}{{else if eq .Access "internet"}}, {{t $.Lang "only internet"}}{{end}} ({{len .Free}} {{t $.Lang "free"}})">
       {{range .Free}}<option value="{{.}}"{{if eq . $.chosenAddress}} selected{{end}}>{{.}}</option>
       {{end}}
     </optgroup>

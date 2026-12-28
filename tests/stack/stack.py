@@ -16,11 +16,15 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
 from pathlib import Path
 
 NETWORK = 'stacktest'
 SERVER, UI, CLIENT = 'stacktest-openvpn', 'stacktest-ui', 'stacktest-client'
+# A second network for the access rights. Its host also plays the internet.
+HOME, DEVICE, GUEST = 'stacktest-home', 'stacktest-device', 'stacktest-guest'
+HOME_SUB, HOME_GATEWAY, HOME_HOST, INTERNET = '198.18.88.0/24', '198.18.88.2', '198.18.88.5', '203.0.113.5'
 URL = 'http://127.0.0.1:18080'
 PASSWORD = 'Stack-Test-Passw0rd'  # only used by the containers of this test
 CONNECTED = 'Initialization Sequence Completed'
@@ -138,8 +142,8 @@ class Stack:
     # --- containers ---
 
     def cleanup(self):
-        docker('rm', '-f', SERVER, UI, CLIENT)
-        docker('network', 'rm', NETWORK)
+        docker('rm', '-f', SERVER, UI, CLIENT, HOME, DEVICE, GUEST)
+        docker('network', 'rm', NETWORK, HOME)
         if self.work.is_dir():  # the files belong to the users of the containers
             docker('run', '--rm', '-v', f'{self.work}:/work', '--entrypoint', 'find', self.ui_image,
                    '/work', '-mindepth', '1', '-delete')
@@ -173,7 +177,7 @@ class Stack:
     def start(self):
         docker('run', '-d', '--name', SERVER, '--network', NETWORK, '--restart', 'always',
                '--cap-add', 'NET_ADMIN', '--device', '/dev/net/tun', '--sysctl', 'net.ipv4.ip_forward=1',
-               '-e', 'TRUST_SUB=10.0.70.0/24', '-e', 'GUEST_SUB=10.0.71.0/24', '-e', 'HOME_SUB=192.168.88.0/24',
+               '-e', 'TRUST_SUB=10.0.70.0/24', '-e', 'GUEST_SUB=10.0.71.0/24', '-e', f'HOME_SUB={HOME_SUB}',
                *self.mounts(('log', '/var/log/openvpn'), ('fw-rules.sh', '/opt/app/fw-rules.sh:ro')),
                self.server_image, check=True)
         self.check('server starts with a new PKI', wait(self.server_ready, 240), logs(SERVER, '--tail', '15'))
@@ -185,9 +189,9 @@ class Stack:
                self.ui_image, check=True)
         self.check('UI answers', wait(self.ui_ready, 40), logs(UI, '--tail', '15'))
 
-    def start_client(self, profile):
-        docker('rm', '-f', CLIENT)
-        docker('run', '-d', '--name', CLIENT, '--network', NETWORK, '--cap-add', 'NET_ADMIN',
+    def start_client(self, profile, name=CLIENT):
+        docker('rm', '-f', name)
+        docker('run', '-d', '--name', name, '--network', NETWORK, '--cap-add', 'NET_ADMIN',
                '--device', '/dev/net/tun', '-v', f'{profile}:/client.ovpn:ro', '--entrypoint', 'openvpn',
                self.server_image, '--config', '/client.ovpn', '--connect-retry-max', '2', '--connect-timeout', '8',
                check=True)
@@ -348,6 +352,85 @@ class Stack:
         self.check('an ended session frees its address',
                    wait(lambda: b'<option value="10.0.71.11"' in self.admin.open('/certificates'), 15))
 
+    # --- access rights ---
+
+    @staticmethod
+    def listen(container, port, answer):
+        docker('exec', '-d', container, 'nc', '-lk', '-p', str(port), '-e', *answer, check=True)
+
+    def start_rights(self):
+        """Connects the server to the home network and starts both clients. A restart of the server removes its routes."""
+        docker('exec', SERVER, 'ip', 'route', 'replace', INTERNET, 'via', HOME_HOST, check=True)
+        self.listen(SERVER, 53, ['echo', 'dns'])
+        self.listen(SERVER, 81, ['echo', 'admin'])
+        for name in ('device', 'visitor'):
+            self.start_client(self.work / 'profiles' / f'{name}.ovpn', {'device': DEVICE, 'visitor': GUEST}[name])
+        connected = all([wait(lambda: CONNECTED in logs(name), 25) for name in (DEVICE, GUEST)])
+        self.listen(DEVICE, 80, ['echo', 'client'])
+        self.listen(GUEST, 80, ['echo', 'client'])
+        return connected
+
+    @staticmethod
+    def reaches(client, address, port):
+        return docker('exec', client, 'timeout', '2', 'bash', '-c', f'</dev/tcp/{address}/{port}').returncode == 0
+
+    def rights(self):
+        """What device and guest reach: home network, internet, the other client, DNS and another port of the server."""
+        probes = [(client, *target) for client, other in ((DEVICE, '10.0.71.15'), (GUEST, '10.0.70.50'))
+                  for target in ((HOME_HOST, 80), (INTERNET, 80), (other, 80), ('10.0.70.1', 53), ('10.0.70.1', 81))]
+        with ThreadPoolExecutor(len(probes)) as pool:
+            found = ''.join('y' if ok else 'n' for ok in pool.map(lambda probe: self.reaches(*probe), probes))
+        return found[:5], found[5:]
+
+    @staticmethod
+    def connections():
+        return docker('exec', SERVER, 'grep', '-c', 'Peer Connection Initiated', '/var/log/openvpn/openvpn.log').stdout.strip()
+
+    def save_range(self, name, first, last, access):
+        page = self.admin.open('/ranges').decode()
+        found = re.search(rf'>{name}</th>.*?edit=(\d+)', page, re.S)
+        return self.admin.open('/ranges', dict(id=found[1] if found else '', name=name, first=first, last=last, description='', access=access))
+
+    def check_rights(self):
+        docker('network', 'create', '--subnet', HOME_SUB, HOME, check=True)
+        docker('network', 'connect', '--ip', HOME_GATEWAY, HOME, SERVER, check=True)
+        docker('run', '-d', '--name', HOME, '--network', HOME, '--ip', HOME_HOST, '--cap-add', 'NET_ADMIN', '--entrypoint', 'sh',
+               self.server_image, '-c', f'ip addr add {INTERNET}/32 dev eth0 && ip route add 10.0.70.0/23 via {HOME_GATEWAY} && '
+               'nc -lk -p 80 -e echo home & nc -lk -p 81 -e cat & sleep 600', check=True)
+        for name, address in (('device', '10.0.70.50'), ('visitor', '10.0.71.15')):
+            self.create_certificate(name, address)
+            self.profile(name)
+        self.check('clients for the access rights connect', self.start_rights(), logs(DEVICE, '--tail', '5'))
+        found = self.rights()
+        self.check('without restrictions the rights of the networks apply', found == ('yyyyy', 'nyyyy'), found)
+
+        # The device keeps a connection to the internet open and notes each answer
+        docker('exec', '-d', DEVICE, 'bash', '-c', f'exec 3<>/dev/tcp/{INTERNET}/81; while sleep 1; do echo x >&3; '
+               'read -t 1 -u 3 answer && date +%s >> /tmp/answers; done')
+        time.sleep(3)
+        before = self.connections()
+        for name, first, last, access in (('Devices', '10.0.70.50', '10.0.70.59', 'home'), ('Guests', '10.0.71.10', '10.0.71.19', 'internet')):
+            body = self.save_range(name, first, last, access)
+            active = re.search(rf'>{name}</th>.*?bg-success">active<', body.decode(), re.S)
+            self.check(f'server confirms the rights of {name}', b'alert-success' in body and active, alerts(body))
+        changed = time.time()
+        found = self.rights()
+        self.check('rights apply to both clients', found == ('ynnyy', 'nynyn'), found)
+        time.sleep(3)
+        self.check('changed rights disconnect nobody', self.connections() == before, (before, self.connections()))
+        answers = docker('exec', DEVICE, 'cat', '/tmp/answers').stdout.split()
+        self.check('an open connection ends', answers and int(answers[-1]) <= changed + 1, (changed, answers[-3:]))
+
+        docker('restart', SERVER, check=True)
+        self.check('server is back', wait(self.server_ready, 40), logs(SERVER, '--tail', '8'))
+        self.check('clients are back', self.start_rights(), logs(DEVICE, '--tail', '5'))
+        found = self.rights()
+        self.check('rights apply after a restart', found == ('ynnyy', 'nynyn'), found)
+        self.save_range('Devices', '10.0.70.50', '10.0.70.59', 'full')
+        found = self.rights()
+        self.check('restrictions of one range can be removed', found == ('yyyyy', 'nynyn'), found)
+        docker('rm', '-f', DEVICE, GUEST, HOME)
+
     def check_guest_network(self):
         self.create_certificate('guest', '10.0.71.33')
         connected, route = self.connects(self.profile('guest'), 'ip', 'route', 'get', '203.0.113.1')
@@ -398,6 +481,7 @@ class Stack:
             self.check_revocation()
             self.check_guest_network()
             self.check_addresses()
+            self.check_rights()
             self.check_server_config()
             self.check_process()
         except Exception as error:  # a stopped test is a failed test
