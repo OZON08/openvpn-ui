@@ -9,10 +9,10 @@ import (
 	"strings"
 )
 
-// network is an IPv4 network of server.conf, from a "server" or a "route" line.
-type network struct {
+// Network is an IPv4 network of server.conf, from a "server" or a "route" line.
+type Network struct {
 	netip.Prefix
-	server bool
+	Server bool
 }
 
 // parseNetwork reads "10.0.70.0 255.255.255.0". Networks without room for a client and a gateway are no networks here.
@@ -26,22 +26,22 @@ func parseNetwork(address, mask string) (netip.Prefix, bool) {
 	return netip.PrefixFrom(ip, bits).Masked(), size == 32 && bits > 0 && bits <= 30
 }
 
-func parseNetworks(conf string) []network {
-	var networks []network
+func parseNetworks(conf string) []Network {
+	var networks []Network
 	for _, unit := range parseConf(conf) {
 		fields := strings.Fields(unit.key)
 		if len(fields) < 3 || unit.name != "server" && unit.name != "route" {
 			continue
 		}
 		if prefix, ok := parseNetwork(fields[1], fields[2]); ok {
-			networks = append(networks, network{prefix, unit.name == "server"})
+			networks = append(networks, Network{prefix, unit.name == "server"})
 		}
 	}
 	return networks
 }
 
 // networkOf returns the smallest network that holds the address.
-func networkOf(networks []network, ip netip.Addr) (found network, ok bool) {
+func networkOf(networks []Network, ip netip.Addr) (found Network, ok bool) {
 	for _, n := range networks {
 		if n.Contains(ip) && (!ok || n.Bits() > found.Bits()) {
 			found, ok = n, true
@@ -50,9 +50,23 @@ func networkOf(networks []network, ip netip.Addr) (found network, ok bool) {
 	return found, ok
 }
 
+// last is the broadcast address.
+func (n Network) last() netip.Addr {
+	b := n.Addr().As4()
+	for bit := n.Bits(); bit < 32; bit++ {
+		b[bit/8] |= 1 << (7 - bit%8)
+	}
+	return netip.AddrFrom4(b)
+}
+
+// reserved are the network itself, its gateway and the broadcast address.
+func (n Network) reserved(ip netip.Addr) bool {
+	return ip == n.Addr() || ip == n.Addr().Next() || ip == n.last()
+}
+
 // gatewayLine is needed outside the network of the server: the client cannot reach the gateway of the
 // server there, sets no route, and its traffic does not use the VPN. Any other address of its own network works.
-func (n network) gatewayLine(ip netip.Addr) string {
+func (n Network) gatewayLine(ip netip.Addr) string {
 	gateway := n.Addr().Next()
 	if gateway == ip {
 		gateway = gateway.Next()
@@ -68,7 +82,7 @@ func AddressConfig(conf, address string) string {
 		return fmt.Sprintf("ifconfig-push %s 255.255.255.0\n", address)
 	}
 	lines := fmt.Sprintf("ifconfig-push %s %s\n", ip, net.IP(net.CIDRMask(n.Bits(), 32)))
-	if !n.server {
+	if !n.Server {
 		lines += n.gatewayLine(ip) + "\n"
 	}
 	return lines
@@ -94,7 +108,7 @@ func ClientsWithoutGateway(conf, dir string) []GatewayFix {
 			}
 			ip, _ := netip.ParseAddr(fields[1])
 			own, ok := parseNetwork(fields[1], fields[2])
-			if n, known := networkOf(networks, ip); ok && known && !n.server && !reachesServer(networks, own) {
+			if n, known := networkOf(networks, ip); ok && known && !n.Server && !reachesServer(networks, own) {
 				fixes = append(fixes, GatewayFix{file.Name(), n.gatewayLine(ip)})
 			}
 		}
@@ -103,10 +117,10 @@ func ClientsWithoutGateway(conf, dir string) []GatewayFix {
 }
 
 // reachesServer is also true without a "server" line, because the gateway is unknown then.
-func reachesServer(networks []network, own netip.Prefix) bool {
+func reachesServer(networks []Network, own netip.Prefix) bool {
 	unknown := true
 	for _, n := range networks {
-		if n.server {
+		if n.Server {
 			unknown = false
 			if own.Contains(n.Addr().Next()) {
 				return true
