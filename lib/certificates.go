@@ -254,7 +254,9 @@ func RevokeCertificate(name string, serial string, tfaname string) error {
 	)
 	pkiMu.Lock()
 	defer pkiMu.Unlock()
-	keepRevocations()
+	if err := keepRevocations(); err != nil {
+		return err
+	}
 	return runPKI(cmd)
 }
 

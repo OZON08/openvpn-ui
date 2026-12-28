@@ -158,14 +158,54 @@ func TestRenewCRLKeepsLostRevocations(t *testing.T) {
 	}
 }
 
-// The CRL knows that a certificate is revoked, but the index calls it valid.
-func TestRenewCRLRefusesToLiftARevocation(t *testing.T) {
-	p := newPKI(t)
-	p.issue(10, 10, 11)
-	former := p.read("pki/crl.pem")
-	if err := RenewCRL(); err == nil || p.read("pki/crl.pem") != former || p.runs() != 0 {
-		t.Errorf("error %v, %d runs, revoked: %s", err, p.runs(), p.revoked())
+// An index.txt from a backup can call a certificate valid that was revoked later. The list decides.
+func TestNoActionLiftsARevocation(t *testing.T) {
+	for name, action := range map[string]func() error{"renewal": RenewCRL, "scripts": keepRevocations} {
+		t.Run(name, func(t *testing.T) {
+			p := newPKI(t)
+			p.issue(10, 11, 10, 0xAB12)
+			p.must(os.Chmod(filepath.Join(p.dir, "pki/index.txt"), 0o640))
+			p.must(action())
+			index := p.read("pki/index.txt")
+			for _, want := range []string{"R\t290401194536Z\t", "\t0B\tunknown\t/CN=alice/name=alice\n", "R\t290401194536Z\t260401194536Z\t0A\t", "\tAB12\t"} {
+				if !strings.Contains(index, want) {
+					t.Errorf("index.txt has no %q:\n%s", want, index)
+				}
+			}
+			if strings.Contains(index, "V\t") || strings.Count(index, "\n") != 3 {
+				t.Errorf("wrong index.txt:\n%s", index)
+			}
+			if info, _ := os.Stat(filepath.Join(p.dir, "pki/index.txt")); info.Mode().Perm() != 0o640 {
+				t.Errorf("mode %v", info.Mode())
+			}
+			p.issue(10, 11, 10, 0xAB12)
+			p.must(RenewCRL())
+			if p.revoked() != "A AB12 B" {
+				t.Errorf("revoked: %s\n%s", p.revoked(), p.read("openssl.log"))
+			}
+		})
 	}
+}
+
+// Without knowing the earlier revocations, no action may write a new list.
+func TestActionsStopWithoutTheEarlierRevocations(t *testing.T) {
+	p := newPKI(t)
+	p.write("pki/crl.pem", "damaged")
+	if err := keepRevocations(); err == nil {
+		t.Error("a damaged list is ignored")
+	}
+	for name, err := range map[string]error{"gen_crl": InitPKI("gen_crl"), "revoke": RevokeCertificate("alice", "0B", "none")} {
+		if err == nil || !strings.Contains(err.Error(), "crl.pem") {
+			t.Errorf("%s: the message does not name the list: %v", name, err)
+		}
+	}
+	p.issue(100, 12)
+	p.must(os.Remove(filepath.Join(p.dir, "pki/index.txt")))
+	if err := keepRevocations(); err == nil {
+		t.Error("a missing index.txt is ignored")
+	}
+	p.must(os.Remove(filepath.Join(p.dir, "pki/crl.pem")))
+	p.must(keepRevocations()) // a new PKI has no list yet
 }
 
 func TestRenewCRLReportsFailures(t *testing.T) {

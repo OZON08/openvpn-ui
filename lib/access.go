@@ -87,7 +87,7 @@ func (f AccessFiles) Write(ranges []models.IPRange) error {
 	if content, err := os.ReadFile(f.wanted()); err == nil && string(content) == text {
 		return nil
 	}
-	return replaceFile(f.wanted(), text)
+	return replaceFile(f.wanted(), text, serverReads)
 }
 
 // Read returns the answer of the server. After going back to an older server its last answer is

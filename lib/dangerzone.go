@@ -46,7 +46,9 @@ func InitPKI(name string) error {
 	pkiMu.Lock()
 	defer pkiMu.Unlock()
 	if name == "gen_crl" {
-		keepRevocations()
+		if err := keepRevocations(); err != nil {
+			return err
+		}
 	}
 	return runPKI(cmd)
 }

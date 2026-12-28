@@ -5,10 +5,12 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"maps"
 	"math/big"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -73,7 +75,7 @@ func RenewCRL() error {
 	if err != nil || !former.leftOf(2) {
 		return err
 	}
-	if err := completeIndex(former); err != nil {
+	if err := keepRevocations(); err != nil {
 		return err
 	}
 	cmd := exec.Command(filepath.Join(state.GlobalCfg.EasyRSAPath, "easyrsa"), "gen-crl")
@@ -93,56 +95,62 @@ func RenewCRL() error {
 	return nil
 }
 
-// keepRevocations prepares the scripts that write a new list. The caller holds pkiMu.
-func keepRevocations() {
+// keepRevocations prepares the scripts that write a new list. They must not run after an error.
+// The caller holds pkiMu.
+func keepRevocations() error {
 	crl, err := ReadCRL()
+	if errors.Is(err, os.ErrNotExist) {
+		return nil // a new PKI
+	}
 	if err == nil {
 		err = completeIndex(crl)
 	}
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		logs.Warn("The new certificate revocation list may miss earlier revocations: %v", err)
+	if err != nil {
+		return fmt.Errorf("the revocations in crl.pem cannot be kept, no new list is written: %w", err)
 	}
+	return nil
 }
 
-// completeIndex adds revocations that only the list knows, because earlier versions removed their
-// lines from index.txt. easyrsa builds a new list from this file alone.
+// completeIndex makes index.txt call everything revoked that is on the list, because easyrsa builds
+// a new list from this file alone. Earlier versions removed lines, and a backup can be older than the list.
 func completeIndex(crl *CRL) error {
 	path := filepath.Join(state.GlobalCfg.EasyRSAPath, "pki", "index.txt")
 	content, err := os.ReadFile(path)
 	if err != nil {
 		return err
 	}
-	status := map[string]string{}
+	missing := map[string]bool{}
+	for _, serial := range crl.revoked {
+		missing[indexSerial(serial)] = true
+	}
+	date := crl.Issued.UTC().Format("060102150405Z")
+	var index, changed strings.Builder
 	for line := range strings.Lines(string(content)) {
-		if fields := strings.Split(line, "\t"); len(fields) > 3 {
-			if serial, ok := new(big.Int).SetString(fields[3], 16); ok {
-				status[serial.String()] = fields[0]
+		line = strings.TrimSuffix(line, "\n") + "\n"
+		if fields := strings.Split(line, "\t"); len(fields) > 3 && missing[fields[3]] {
+			delete(missing, fields[3])
+			if fields[0] != "R" {
+				fields[0], fields[2] = "R", date
+				line = strings.Join(fields, "\t")
+				changed.WriteString(line)
 			}
 		}
+		index.WriteString(line)
 	}
-	lost := ""
-	for _, serial := range crl.revoked {
-		switch status[serial.String()] {
-		case "R":
-		case "":
-			lost += fmt.Sprintf("R\t99991231235959Z\t%s\t%s\tunknown\t/CN=unknown/removed=1\n", crl.Issued.UTC().Format("060102150405Z"), indexSerial(serial))
-		default:
-			return fmt.Errorf("index.txt calls the revoked certificate %s valid", indexSerial(serial))
-		}
+	for _, serial := range slices.Sorted(maps.Keys(missing)) {
+		line := fmt.Sprintf("R\t99991231235959Z\t%s\t%s\tunknown\t/CN=unknown/removed=1\n", date, serial)
+		index.WriteString(line)
+		changed.WriteString(line)
 	}
-	if lost == "" {
+	if changed.Len() == 0 {
 		return nil
 	}
-	logs.Warn("index.txt gets back revocations that only the certificate revocation list knows:\n%s", lost)
-	if len(content) > 0 && content[len(content)-1] != '\n' {
-		lost = "\n" + lost
-	}
-	file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
+	info, err := os.Stat(path)
 	if err != nil {
 		return err
 	}
-	_, err = file.WriteString(lost)
-	return errors.Join(err, file.Close())
+	logs.Warn("index.txt gets back revocations that only the certificate revocation list knows:\n%s", changed.String())
+	return replaceFile(path, index.String(), info.Mode().Perm())
 }
 
 // indexSerial writes a serial as openssl does, with whole bytes.
