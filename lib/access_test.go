@@ -187,3 +187,29 @@ func TestAccessHints(t *testing.T) {
 		t.Errorf("hints without a reason: %+v", got)
 	}
 }
+
+// A file of root is not readable for the UI, but the UI could still replace it.
+func TestAccessKeepsUnreadableFile(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can read every file")
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config", "access.conf")
+	const own = "10.0.70.50 10.0.70.99 home\n"
+	for _, err := range []error{os.Mkdir(filepath.Dir(path), 0o755), os.WriteFile(path, []byte(own), 0o600), os.Chmod(path, 0)} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	files := AccessFiles{dir}
+	if err := files.Write(accessRanges()); !errors.Is(err, ErrAccessByHand) {
+		t.Errorf("got error %v", err)
+	}
+	if !files.Read().ByHand {
+		t.Error("the page does not learn about the file")
+	}
+	_ = os.Chmod(path, 0o600)
+	if content, _ := os.ReadFile(path); string(content) != own {
+		t.Errorf("the file is replaced: %q", content)
+	}
+}

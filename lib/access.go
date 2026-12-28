@@ -70,7 +70,10 @@ func accessOf(ranges []models.IPRange) string {
 func (f AccessFiles) wanted() string { return filepath.Join(f.dir, "config", "access.conf") }
 
 func (f AccessFiles) byHand() bool {
-	content, _ := os.ReadFile(f.wanted())
+	content, err := os.ReadFile(f.wanted())
+	if err != nil {
+		return !errors.Is(err, os.ErrNotExist) // the UI can read its own files
+	}
 	text := string(content)
 	return strings.TrimSpace(text) != "" && !strings.HasPrefix(text, accessHeader)
 }
