@@ -729,7 +729,11 @@ Your authority, all certificates, the `.ovpn` files and `server.conf` stay as th
    sudo install -d -o 61196 -g 61195 -m 750 signer
    ```
 3. In `docker-compose.yml`, add the service `openvpn-signer` and the two lines with `signer` of the service `openvpn-ui` from [`docs/docker-compose.yml`](docs/docker-compose.yml).
-4. Take over the authority. This copies the key and all revocations, and changes nothing in `pki`:
+4. Take over the authority. The restart lets the signer read the files of `pki`. The import copies the key and all revocations, and changes nothing in `pki`:
+   ```shell
+   docker compose restart openvpn-ui
+   ```
+   Wait until OpenVPN UI answers in the browser again, then:
    ```shell
    docker compose run --rm -v ./pki:/import:ro openvpn-signer import /import
    ```
@@ -738,6 +742,10 @@ Your authority, all certificates, the `.ovpn` files and `server.conf` stay as th
    docker compose up -d openvpn-signer openvpn-ui
    ```
 6. The start page of OpenVPN UI now shows "CA key: in the container of the signer", and a warning about the copy in the PKI. Move this copy to a safe place **outside of the server**, for example an encrypted USB stick. Check that you can read it there before you remove it here. Older backups of `pki` contain the key as well.
+
+On the page "Maintenance", the actions that would delete or replace the certificate authority are now switched off:
+
+<img src="https://github.com/OZON08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Signer.png" alt="Maintenance page with a signer, six buttons are switched off" width="1000" border="1" />
 
 **Back up `./ca` from now on.** It holds the key and all revocations. Without it and without your copy of the key, you can neither create nor revoke certificates.
 

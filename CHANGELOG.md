@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **The CA key can move to a container of its own** — whoever has the key of the certificate authority can create valid certificates for your VPN, now and later. So far it lay in the PKI, which OpenVPN UI can read. The optional container `openvpn-signer` keeps it without a network, and OpenVPN UI can only ask it to sign certificates for clients and to revoke them. The signer has its own limits and its own record of everything it did. Your authority, all certificates and all `.ovpn` files stay valid, and there is a way back. See [CA key in a container of its own](README.md#ca-key-in-a-container-of-its-own).
+- `backup.sh` also saves the directory `ca` of the signer. A restore never overwrites an existing one, because the backup may lack the latest revocations.
 - The start page tells administrators where the CA key is, and warns if the signer does not answer or a copy of the key was left in the PKI.
 
 ## [0.12.1] - 2026-12-28

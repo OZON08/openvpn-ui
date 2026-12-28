@@ -118,7 +118,9 @@ func handle(action func(message) (any, error)) http.HandlerFunc {
 		result, err := action(request)
 		switch {
 		case err == nil:
-			log.Printf("%s: done", r.Pattern)
+			if r.Method == http.MethodPost {
+				log.Printf("%s: done", r.Pattern)
+			}
 			answer(w, http.StatusOK, result)
 		case errors.Is(err, ErrRefused):
 			log.Printf("%s: %v", r.Pattern, err)

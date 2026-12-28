@@ -170,3 +170,21 @@ func TestImportRefuses(t *testing.T) {
 		})
 	}
 }
+
+// easyrsa creates files that only their owner reads. The start of OpenVPN UI opens them for the group.
+func TestImportStopsAtUnreadableFiles(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root reads everything")
+	}
+	for _, name := range []string{"index.txt", "crl.pem", "private/ca.key", "issued", "issued/gateway.crt"} {
+		pki, dir := newPKI(t), t.TempDir()
+		path := filepath.Join(pki, name)
+		must(0, os.Chmod(path, 0))
+		var out, errs strings.Builder
+		code := Main([]string{"import", pki}, func(string) string { return dir }, strings.NewReader(""), &out, &errs)
+		must(0, os.Chmod(path, 0o700))
+		if code != 1 || !strings.Contains(errs.String(), "Restart the container of OpenVPN UI") || len(contents(dir)) != 0 {
+			t.Errorf("%s: code %d, %s%s", name, code, &out, &errs)
+		}
+	}
+}

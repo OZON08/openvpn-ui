@@ -43,8 +43,16 @@ func appendLedger(dir string, entry Entry) error {
 	if err != nil {
 		return err
 	}
-	_, err = file.Write(append(line, '\n'))
-	return errors.Join(err, file.Sync(), file.Close())
+	info, err := file.Stat()
+	if err == nil {
+		if _, err = file.Write(append(line, '\n')); err == nil {
+			err = file.Sync()
+		}
+		if err != nil { // the next entry must not continue half a line
+			err = errors.Join(err, file.Truncate(info.Size()))
+		}
+	}
+	return errors.Join(err, file.Close())
 }
 
 // readLedger stops at everything it does not understand, because a lost line could be a revocation.

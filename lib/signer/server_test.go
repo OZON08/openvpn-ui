@@ -7,6 +7,7 @@ import (
 	"crypto/x509/pkix"
 	"errors"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"os"
@@ -111,6 +112,24 @@ func TestOnlyFourRequests(t *testing.T) {
 	}
 	if len(a.revoked) != 0 {
 		t.Error("a wrong request has an effect")
+	}
+}
+
+// The health check asks every 30 seconds.
+func TestLogShowsOnlyChangesAndErrors(t *testing.T) {
+	var text bytes.Buffer
+	log.SetOutput(&text)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	_, web, _ := serve(t)
+	must(web.Status())
+	must(web.CRL())
+	if text.Len() != 0 {
+		t.Errorf("log: %s", text.String())
+	}
+	must(web.Revoke("0A"))
+	_, _ = web.Revoke("xyz")
+	if got := text.String(); strings.Count(got, "\n") != 2 || !strings.Contains(got, "/revoke: done") || !strings.Contains(got, "refused") {
+		t.Errorf("log: %s", got)
 	}
 }
 

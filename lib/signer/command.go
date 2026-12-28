@@ -7,11 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 )
 
@@ -37,6 +39,10 @@ func Main(args []string, env func(string) string, in io.Reader, out, errs io.Wri
 			_, _ = fmt.Fprintf(out, "Taken over: %d valid and %d revoked certificates.\n"+
 				"Next: check that OpenVPN UI works with the signer. Then move private/ca.key out of the PKI to a safe place outside of this server.\n",
 				report.Certificates, report.Revoked)
+		}
+		var denied *fs.PathError
+		if errors.Is(err, fs.ErrPermission) && errors.As(err, &denied) && strings.HasPrefix(denied.Path, args[1]) {
+			err = fmt.Errorf("%w. Restart the container of OpenVPN UI, which lets the signer read these files, wait until it answers, and try again", err)
 		}
 	case command == "sign-server" && len(args) == 1:
 		var csr, cert []byte

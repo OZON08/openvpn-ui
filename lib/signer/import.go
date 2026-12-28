@@ -148,19 +148,22 @@ func readIndex(path string) (valid []string, revocations []Entry, err error) {
 
 // serverEntries finds the names that no client may get, because clients trust them as the server.
 func serverEntries(issued string) ([]Entry, error) {
-	paths, err := filepath.Glob(filepath.Join(issued, "*.crt"))
+	files, err := os.ReadDir(issued) // unlike Glob, this reports a directory that it cannot read
 	if err != nil {
 		return nil, err
 	}
 	var entries []Entry
-	for _, path := range paths {
-		text, err := os.ReadFile(path)
+	for _, file := range files {
+		if filepath.Ext(file.Name()) != ".crt" {
+			continue
+		}
+		text, err := os.ReadFile(filepath.Join(issued, file.Name()))
 		if err != nil {
 			return nil, err
 		}
 		cert, err := parseCertificate(text)
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
+			return nil, fmt.Errorf("%s: %w", file.Name(), err)
 		}
 		if slices.Contains(cert.ExtKeyUsage, x509.ExtKeyUsageServerAuth) {
 			entries = append(entries, Entry{Time: time.Now().UTC(), Action: ActionServer, Name: cert.Subject.CommonName})

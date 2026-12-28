@@ -491,18 +491,22 @@ class Stack:
         return docker('run', '--rm', '-u', '0', '-v', f'{self.work}:/work', '-w', '/work', '--entrypoint', 'sh',
                       self.ui_image, '-ec', command, check=True).stdout
 
-    def check_signer(self):
+    def start_signer(self):
+        docker('restart', UI)  # lets the signer read files that easyrsa has created since the last start
+        self.check('UI is back', wait(self.ui_ready, 40), logs(UI, '--tail', '15'))
         self.as_root('install -d -o 61196 -g 61195 -m 700 ca; install -d -o 61196 -g 61195 -m 750 signer; mkdir -p safe')
         result = docker('run', '--rm', *SIGNER_LIMITS, '-v', f'{self.work}/ca:/ca', '-v', f'{self.work}/pki:/import:ro',
                         self.ui_image, 'import', '/import')
         self.check('signer takes over the authority', result.returncode == 0, result.stderr)
         docker('run', '-d', '--name', SIGNER, *SIGNER_LIMITS, '-v', f'{self.work}/ca:/ca',
                '-v', f'{self.work}/signer:/run/signer', self.ui_image, check=True)
+        self.start_ui('-e', 'SIGNER_SOCKET=/run/signer/signer.sock', '-v', f'{self.work}/signer:/run/signer')
+        self.admin = Browser('admin')
+
+    def check_signer(self):
+        self.start_signer()
         networks = docker('exec', SIGNER, 'ls', '/sys/class/net').stdout.split()
         self.check('signer has no network', networks == ['lo'], networks)
-        with_signer = ('-e', 'SIGNER_SOCKET=/run/signer/signer.sock', '-v', f'{self.work}/signer:/run/signer')
-        self.start_ui(*with_signer)
-        self.admin = Browser('admin')
         self.check('start page warns about the copy of the key', b'is still in the PKI' in self.admin.open('/'))
         self.as_root('mv pki/private/ca.key safe/')
         page = self.admin.open('/')
