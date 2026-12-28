@@ -428,6 +428,8 @@ hr { border-color: var(--v097-border-soft) !important; }
 .qr-code { display: block; max-width: 100%; margin-bottom: 1rem; padding: 12px; background: #fff; border-radius: var(--v097-radius-sm); }
 .two-factor-code { max-width: 320px; }
 .narrow-form { max-width: 480px; }
+/* Looks like the other labels */
+.field-legend { margin-bottom: .5rem; font-size: 1rem; font-weight: 700; }
 .field-error { margin: .25rem 0 0; color: var(--v097-danger-text); font-size: .875rem; font-weight: 600; }
 .alert .alert-link { color: inherit; text-decoration: underline; }
 [aria-invalid="true"] { border-color: var(--v097-danger-text) !important; }
