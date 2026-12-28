@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
@@ -155,5 +156,34 @@ func TestWaitForAccess(t *testing.T) {
 	}
 	if start := time.Now(); accessServer(t, "0.6.5", "").Wait(accessRanges(), 5*time.Second) || time.Since(start) > time.Second {
 		t.Error("waits for a server without access rights")
+	}
+}
+
+func TestAccessHints(t *testing.T) {
+	home := []netip.Prefix{netip.MustParsePrefix("192.168.0.0/24")}
+	server := ServerAccess{Supported: true, Home: home}
+	const dns = "push \"dhcp-option DNS 8.8.8.8\"\npush 'dhcp-option DNS 192.168.0.9'\npush \"dhcp-option DNS 10.0.70.1\"\n# push \"dhcp-option DNS 9.9.9.9\"\n"
+	files := map[string]string{
+		"camera": "ifconfig-push 10.0.70.55 255.255.255.0\niroute 192.168.50.0 255.255.255.0\n",
+		"router": "ifconfig-push 10.0.70.12 255.255.255.0\niroute 192.168.51.0 255.255.255.0\n",
+		"guest":  "ifconfig-push 10.0.71.9 255.255.255.0\n",
+	}
+	ranges := accessRanges()
+	s := staticClients(t, clientsConf+dns+"server-ipv6 fd00::/64\n", files)
+	got := s.AccessHints(ranges, server)
+	if fmt.Sprint(got.HomeDNS, got.InternetDNS, got.IPv6, got.Behind) != "[8.8.8.8] [192.168.0.9] true [camera]" {
+		t.Errorf("got %+v", got)
+	}
+	if got := s.AccessHints(ranges[2:], server); got.HomeDNS != nil || got.InternetDNS != nil || got.IPv6 || got.Behind != nil {
+		t.Errorf("hints without a restricted range: %+v", got)
+	}
+	if got := s.AccessHints(ranges[:1], server); got.HomeDNS != nil || got.InternetDNS == nil || got.Behind != nil {
+		t.Errorf("only guests: %+v", got)
+	}
+	if got := s.AccessHints(ranges, ServerAccess{}); got.HomeDNS != nil || got.IPv6 {
+		t.Errorf("hints although no rights apply: %+v", got)
+	}
+	if got := staticClients(t, clientsConf, nil).AccessHints(ranges, server); got.HomeDNS != nil || got.InternetDNS != nil || got.IPv6 {
+		t.Errorf("hints without a reason: %+v", got)
 	}
 }

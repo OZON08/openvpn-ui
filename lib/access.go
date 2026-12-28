@@ -139,3 +139,59 @@ func ParseSubnets(list string) []netip.Prefix {
 	}
 	return subnets
 }
+
+// AccessHints names what does not work as expected with the restricted ranges.
+type AccessHints struct {
+	HomeDNS, InternetDNS []string // pushed DNS servers that clients with these rights do not reach
+	IPv6                 bool     // the rights do not cover it
+	Behind               []string // clients with networks behind them, which the rights do not cover
+}
+
+// AccessHints compares the rights with server.conf and the files of the clients.
+func (s StaticClients) AccessHints(ranges []models.IPRange, access ServerAccess) AccessHints {
+	var hints AccessHints
+	restricted := slices.DeleteFunc(slices.Clone(ranges), func(r models.IPRange) bool { return r.Access == "" })
+	if !access.Supported || len(restricted) == 0 {
+		return hints
+	}
+	has := func(right string) bool {
+		return slices.ContainsFunc(restricted, func(r models.IPRange) bool { return r.Access == right })
+	}
+	var gateways []netip.Addr
+	for _, n := range parseNetworks(s.conf) {
+		gateways = append(gateways, n.Addr().Next())
+	}
+	for _, unit := range parseConf(s.conf) {
+		hints.IPv6 = hints.IPv6 || unit.name == "server-ipv6"
+		fields := strings.Fields(strings.NewReplacer(`"`, " ", "'", " ").Replace(unit.key))
+		if len(fields) < 4 || fields[0] != "push" || fields[1] != "dhcp-option" || fields[2] != "DNS" {
+			continue
+		}
+		ip, err := netip.ParseAddr(fields[3])
+		if err != nil || !ip.Is4() || slices.Contains(gateways, ip) {
+			continue
+		}
+		inHome := slices.ContainsFunc(access.Home, func(n netip.Prefix) bool { return n.Contains(ip) })
+		if has(models.AccessHome) && !inHome {
+			hints.HomeDNS = append(hints.HomeDNS, fields[3])
+		}
+		if has(models.AccessInternet) && (inHome || ip.IsPrivate()) {
+			hints.InternetDNS = append(hints.InternetDNS, fields[3])
+		}
+	}
+	addresses := s.Addresses()
+	for name, content := range s.files() {
+		ip, err := netip.ParseAddr(addresses[name])
+		if err != nil || !slices.ContainsFunc(parseConf(content), func(u confUnit) bool { return u.name == "iroute" }) {
+			continue
+		}
+		if slices.ContainsFunc(restricted, func(r models.IPRange) bool {
+			own, _, err := parseSpan(r.First, r.Last)
+			return err == nil && own.overlaps(span{ip, ip})
+		}) {
+			hints.Behind = append(hints.Behind, name)
+		}
+	}
+	slices.Sort(hints.Behind)
+	return hints
+}

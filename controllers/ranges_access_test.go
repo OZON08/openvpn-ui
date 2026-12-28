@@ -206,3 +206,32 @@ func TestAccessOfTheNetworks(t *testing.T) {
 		t.Error("the page does not say that nothing is left")
 	}
 }
+
+func TestAccessHintsOnThePage(t *testing.T) {
+	admin := accessPage(t, "hint-admin")
+	must(os.WriteFile(etc("server.conf"), []byte("server 10.0.70.0 255.255.255.0\nroute 10.0.71.0 255.255.255.0\nserver-ipv6 fd00::/64\n"+
+		"push \"dhcp-option DNS 8.8.8.8\"\npush \"dhcp-option DNS 192.168.0.9\"\n"), 0o600))
+	must(os.WriteFile(etc("staticclients/camera"), []byte("ifconfig-push 10.0.70.55 255.255.255.0\niroute 192.168.50.0 255.255.255.0\n"), 0o600))
+	hints := []string{"do not reach these DNS servers: 8.8.8.8.", "do not reach these DNS servers: 192.168.0.9.", "only cover IPv4", "networks behind these clients: camera.", "Such a client also gets the access rights of the range."}
+	page := admin.page("/ranges")
+	for _, hint := range hints {
+		if strings.Contains(page, hint) {
+			t.Errorf("without restrictions the page shows %q", hint)
+		}
+	}
+	addRestricted(t, "Devices", "10.0.70.50", "10.0.70.99", "home")
+	addRestricted(t, "Guests", "10.0.71.5", "10.0.71.9", "internet")
+	addRange(t, "Family", "10.0.70.10", "10.0.70.19")
+	page = admin.page("/ranges")
+	for _, hint := range hints {
+		if !strings.Contains(page, hint) {
+			t.Errorf("the page does not show %q", hint)
+		}
+	}
+	page = admin.page("/certificates")
+	for _, group := range []string{"Devices, only home network (49 free)", "Guests, only internet (5 free)", "Family (10 free)"} {
+		if !strings.Contains(page, `<optgroup label="`+group+`">`) {
+			t.Errorf("the list of addresses has no group %q", group)
+		}
+	}
+}

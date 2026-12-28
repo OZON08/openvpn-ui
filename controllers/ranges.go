@@ -172,6 +172,8 @@ func (c *RangesController) show(form models.IPRange, errorField, errorText strin
 	}
 	c.Data["networks"], c.Data["outside"], c.Data["inPool"] = views, outside, inPool
 	c.Data["access"], c.Data["accessChoices"] = access, c.accessChoices(form.Access, canRestrict(access))
+	c.Data["hints"] = clients.AccessHints(ranges, access)
+	c.Data["restrictedInPool"] = slices.ContainsFunc(inPool, func(r lib.RangeState) bool { return r.Access != "" })
 	c.Data["poolAdvice"] = clients.PoolAdvice(ranges)
 	c.Data["form"], c.Data["errorField"], c.Data["errorText"] = form, errorField, errorText
 	c.TplName = "ranges.html"
