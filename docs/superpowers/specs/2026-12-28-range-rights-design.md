@@ -1,6 +1,6 @@
 # Access Rights per IP Range Design
 
-Status: draft of 2026-12-28, waits for approval. Continues approach C of
+Status: approved on 2026-12-28, plan in [2026-12-28-range-rights.md](../plans/2026-12-28-range-rights.md). Continues approach C of
 [2026-12-28-ip-ranges-design.md](2026-12-28-ip-ranges-design.md).
 
 ## Intent
