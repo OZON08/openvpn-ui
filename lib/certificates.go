@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/beego/beego/v2/core/logs"
+	"github.com/OZON08/openvpn-ui/lib/signer"
 	"github.com/OZON08/openvpn-ui/state"
 )
 
@@ -46,7 +47,7 @@ const dynamicPool = "dynamic.pool"
 
 // Input validation regexes — allowlist approach
 var (
-	SafeNameRegex   = regexp.MustCompile(`^[a-zA-Z0-9._-]+$`)
+	SafeNameRegex   = signer.NameRegex
 	safeTextRegex   = regexp.MustCompile(`^[a-zA-Z0-9 .,_@+-]+$`)
 	safeExpireRegex = regexp.MustCompile(`^[0-9]+$`)
 )
@@ -225,13 +226,16 @@ func CreateCertificate(name string, staticip string, connected map[string]string
 		scriptArgs = append(scriptArgs, passphrase)
 	}
 
-	cmd := exec.Command("/bin/bash", scriptArgs...)
-	cmd.Dir = state.GlobalCfg.OVConfigPath
-	cmd.Env = buildCertEnv(name, tfaname, tfaissuer, expiredays, email, country, province, city, org, orgunit)
+	script := func(step string) error {
+		cmd := exec.Command("/bin/bash", scriptArgs...)
+		cmd.Dir = state.GlobalCfg.OVConfigPath
+		cmd.Env = append(buildCertEnv(name, tfaname, tfaissuer, expiredays, email, country, province, city, org, orgunit), "STEP="+step)
+		return runPKI(cmd)
+	}
 
 	pkiMu.Lock()
 	defer pkiMu.Unlock()
-	if err := runPKI(cmd); err != nil {
+	if err := CurrentAuthority().Issue(name, expiredays, script); err != nil {
 		undo()
 		return err
 	}
@@ -246,18 +250,9 @@ func RevokeCertificate(name string, serial string, tfaname string) error {
 		return errors.New("invalid serial")
 	}
 
-	cmd := exec.Command("/bin/bash", "/opt/scripts/revoke.sh", name, serial)
-	cmd.Dir = state.GlobalCfg.OVConfigPath
-	cmd.Env = buildOpenVPNEnv(
-		"KEY_NAME="+name,
-		"TFA_NAME="+tfaname,
-	)
 	pkiMu.Lock()
 	defer pkiMu.Unlock()
-	if err := keepRevocations(); err != nil {
-		return err
-	}
-	return runPKI(cmd)
+	return CurrentAuthority().Revoke(name, serial, tfaname)
 }
 
 func BurnCertificate(CN string, serial string, tfaname string) error {
@@ -295,13 +290,7 @@ func RenewCertificate(name string, localip string, serial string, tfaname string
 		return errors.New("invalid serial")
 	}
 
-	cmd := exec.Command("/bin/bash", "/opt/scripts/renew.sh", name, localip, serial)
-	cmd.Dir = state.GlobalCfg.OVConfigPath
-	cmd.Env = buildOpenVPNEnv(
-		"KEY_NAME="+name,
-		"TFA_NAME="+tfaname,
-	)
 	pkiMu.Lock()
 	defer pkiMu.Unlock()
-	return runPKI(cmd)
+	return CurrentAuthority().Renew(name, localip, serial, tfaname)
 }

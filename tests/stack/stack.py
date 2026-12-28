@@ -21,7 +21,10 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 NETWORK = 'stacktest'
-SERVER, UI, CLIENT = 'stacktest-openvpn', 'stacktest-ui', 'stacktest-client'
+SERVER, UI, CLIENT, SIGNER = 'stacktest-openvpn', 'stacktest-ui', 'stacktest-client', 'stacktest-signer'
+# As in docs/docker-compose.yml
+SIGNER_LIMITS = ('--network', 'none', '--read-only', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges',
+                 '--user', '61196:61195', '--entrypoint', 'openvpn-signer')
 # A second network for the access rights. Its host also plays the internet.
 HOME, DEVICE, GUEST = 'stacktest-home', 'stacktest-device', 'stacktest-guest'
 HOME_SUB, HOME_GATEWAY, HOME_HOST, INTERNET = '198.18.88.0/24', '198.18.88.2', '198.18.88.5', '203.0.113.5'
@@ -142,7 +145,7 @@ class Stack:
     # --- containers ---
 
     def cleanup(self):
-        docker('rm', '-f', SERVER, UI, CLIENT, HOME, DEVICE, GUEST)
+        docker('rm', '-f', SERVER, UI, CLIENT, SIGNER, HOME, DEVICE, GUEST, *(f'{CLIENT}-{i}' for i in range(5)))
         docker('network', 'rm', NETWORK, HOME)
         if self.work.is_dir():  # the files belong to the users of the containers
             docker('run', '--rm', '-v', f'{self.work}:/work', '--entrypoint', 'find', self.ui_image,
@@ -181,12 +184,16 @@ class Stack:
                *self.mounts(('log', '/var/log/openvpn'), ('fw-rules.sh', '/opt/app/fw-rules.sh:ro')),
                self.server_image, check=True)
         self.check('server starts with a new PKI', wait(self.server_ready, 240), logs(SERVER, '--tail', '15'))
+        self.start_ui()
+
+    def start_ui(self, *extra):
+        docker('rm', '-f', UI)
         docker('run', '-d', '--name', UI, '--network', NETWORK, '--restart', 'always', '-p', '127.0.0.1:18080:8080',
                '-e', 'OPENVPN_ADMIN_USERNAME=admin', '-e', f'OPENVPN_ADMIN_PASSWORD={PASSWORD}',
                '-e', 'TRUST_SUB=10.0.70.0/24', '-e', 'GUEST_SUB=10.0.71.0/24',
                *self.mounts(('log', '/etc/openvpn/log:ro'), ('log', '/var/log/openvpn:ro'),
                             ('db', '/opt/openvpn-ui/db'), ('pki', '/usr/share/easy-rsa/pki')),
-               self.ui_image, check=True)
+               *extra, self.ui_image, check=True)
         self.check('UI answers', wait(self.ui_ready, 40), logs(UI, '--tail', '15'))
 
     def start_client(self, profile, name=CLIENT):
@@ -196,13 +203,18 @@ class Stack:
                self.server_image, '--config', '/client.ovpn', '--connect-retry-max', '2', '--connect-timeout', '8',
                check=True)
 
-    def connects(self, profile, *command):
+    def connects(self, profile, *command, name=CLIENT):
         """Starts a VPN client and returns whether it connects, and the output of the command in it or the end of its log."""
-        self.start_client(profile)
-        connected = wait(lambda: CONNECTED in logs(CLIENT), 20)
-        log = docker('exec', CLIENT, *command).stdout if connected and command else logs(CLIENT)[-600:]
-        docker('rm', '-f', CLIENT)
+        self.start_client(profile, name)
+        connected = wait(lambda: CONNECTED in logs(name), 20)
+        log = docker('exec', name, *command).stdout if connected and command else logs(name)[-600:]
+        docker('rm', '-f', name)
         return connected, log
+
+    def refused(self, *profiles):
+        with ThreadPoolExecutor() as pool:
+            results = list(pool.map(lambda p: self.connects(p[1], name=f'{CLIENT}-{p[0]}'), enumerate(profiles)))
+        return not any(connected for connected, _ in results), [log[-150:] for _, log in results]
 
     # --- actions in the UI ---
 
@@ -475,6 +487,73 @@ class Stack:
         connected, log = self.connects(profiles[1])
         self.check('revoked client stays revoked', not connected, log)
 
+    def as_root(self, command):
+        return docker('run', '--rm', '-u', '0', '-v', f'{self.work}:/work', '-w', '/work', '--entrypoint', 'sh',
+                      self.ui_image, '-ec', command, check=True).stdout
+
+    def check_signer(self):
+        self.as_root('install -d -o 61196 -g 61195 -m 700 ca; install -d -o 61196 -g 61195 -m 750 signer; mkdir -p safe')
+        result = docker('run', '--rm', *SIGNER_LIMITS, '-v', f'{self.work}/ca:/ca', '-v', f'{self.work}/pki:/import:ro',
+                        self.ui_image, 'import', '/import')
+        self.check('signer takes over the authority', result.returncode == 0, result.stderr)
+        docker('run', '-d', '--name', SIGNER, *SIGNER_LIMITS, '-v', f'{self.work}/ca:/ca',
+               '-v', f'{self.work}/signer:/run/signer', self.ui_image, check=True)
+        networks = docker('exec', SIGNER, 'ls', '/sys/class/net').stdout.split()
+        self.check('signer has no network', networks == ['lo'], networks)
+        with_signer = ('-e', 'SIGNER_SOCKET=/run/signer/signer.sock', '-v', f'{self.work}/signer:/run/signer')
+        self.start_ui(*with_signer)
+        self.check('UI answers with a signer', wait(self.ui_ready, 40), logs(UI, '--tail', '15'))
+        self.admin = Browser('admin')
+        self.check('start page warns about the copy of the key', b'is still in the PKI' in self.admin.open('/'))
+        self.as_root('mv pki/private/ca.key safe/')
+        page = self.admin.open('/')
+        self.check('start page names the signer', b'in the container of the signer' in page and b'is still in the PKI' not in page
+                   and b'signer does not answer' not in page)
+        found = docker('exec', UI, 'sh', '-c', 'find / -name ca.key -not -path "/proc/*" 2>/dev/null').stdout
+        self.check('UI cannot find the key', not found, found)
+
+        alice, bob = self.profile('alice'), self.work / 'profiles/bob.ovpn'
+        self.check('former client connects with a signer', *self.connects(alice))
+        body = self.create_certificate('dora')
+        self.check('signer issues a certificate', b'alert-success' in body, alerts(body))
+        former = self.profile('dora').rename(self.work / 'profiles/dora-former.ovpn')
+        self.check('new client connects', *self.connects(former))
+        body = self.certificate_action('renew', 'dora')
+        self.check('signer renews', b'alert-success' in body, alerts(body))
+        dora = self.profile('dora')
+        self.check('new certificate differs', dora.read_text() != former.read_text())
+        self.check('client renewed by the signer connects', *self.connects(dora))
+        serial = docker('exec', UI, 'openssl', 'x509', '-noout', '-serial', '-in', '/etc/openvpn/pki/issued/dora.crt').stdout.strip()[7:]
+        body = self.admin.open(f'/certificates/revoke/dora/{serial}/dora', {})
+        self.check('signer revokes', b'alert-success' in body, alerts(body))
+        self.check('revoked clients are refused, also from before the signer', *self.refused(dora, former, bob))
+        body = self.admin.open('/pki/delete/remove_pki', {})
+        self.check('the PKI cannot be removed', b'alert-danger' in body and (self.work / 'pki/ca.crt').exists(), alerts(body))
+
+        docker('stop', SIGNER, check=True)
+        body = self.create_certificate('emil')
+        self.check('without the signer, nothing is created', b'signer does not answer' in body
+                   and b'/certificates/revoke/emil/' not in self.admin.open('/certificates'), alerts(body))
+        left = self.as_root('find pki clients staticclients -name "emil*"')
+        self.check('nothing is left behind', not left, left)
+        self.check('clients connect without the signer', *self.connects(alice))
+        docker('start', SIGNER, check=True)
+        body = self.create_certificate('emil')
+        self.check('the name can be used again', b'alert-success' in body, alerts(body))
+
+        # The way back
+        self.as_root('mv safe/ca.key pki/private/')
+        docker('rm', '-f', SIGNER)
+        self.start_ui()
+        self.check('UI answers without a signer', wait(self.ui_ready, 40), logs(UI, '--tail', '15'))
+        self.admin = Browser('admin')
+        body = self.admin.open('/pki/init/gen_crl', {})
+        self.check('easyrsa writes a list again', b'alert-success' in body, alerts(body))
+        self.check('revocations of the signer stay', *self.refused(dora, former, bob))
+        self.check('certificates of the signer stay valid', *self.connects(self.profile('emil')))
+        body = self.certificate_action('revoke', 'emil')
+        self.check('easyrsa revokes a certificate of the signer', b'alert-success' in body, alerts(body))
+
     def check_server_config(self):
         body = self.admin.open('/ov/config', Forms(self.admin.open('/ov/config')).having('Port'))
         self.check('save server config', b'alert-success' in body, alerts(body))
@@ -499,6 +578,7 @@ class Stack:
             self.check_access()
             self.check_revocation()
             self.check_expired_crl()
+            self.check_signer()
             self.check_guest_network()
             self.check_addresses()
             self.check_rights()

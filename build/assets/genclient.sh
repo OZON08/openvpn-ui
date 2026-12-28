@@ -18,6 +18,9 @@ OPENVPN_DIR="${OPENVPN_DIR:-$(grep -E "^OpenVpnPath\s*=" "$APP_CONF" | cut -d= -
 echo "EasyRSA path: $EASY_RSA OVPN path: $OPENVPN_DIR"
 OVPN_FILE_PATH="$OPENVPN_DIR/clients/$CERT_NAME.ovpn"
 OATH_SECRETS="$OPENVPN_DIR/clients/oath.secrets"   # 2FA secrets file
+# With a signer, OpenVPN UI gets the certificate between the steps "request" and "profile".
+# Without STEP, this script does everything and signs with easyrsa.
+STEP="${STEP:-}"
 
 # Validate username and check for duplicates
 if  [[ -z $CERT_NAME ]]; then
@@ -30,6 +33,7 @@ fi
 
 export EASYRSA_BATCH=1 # see https://superuser.com/questions/1331293/easy-rsa-v3-execute-build-ca-and-gen-req-silently
 
+if [[ $STEP != "profile" ]]; then
 echo 'Patching easy-rsa.3.1.1 openssl-easyrsa.cnf...' 
 sed -i '/serialNumber_default/d' "$EASY_RSA/openssl-easyrsa.cnf"
 
@@ -54,8 +58,11 @@ else
     #subject="/C=$EASYRSA_REQ_COUNTRY/ST=$EASYRSA_REQ_PROVINCE/L=\"$EASYRSA_REQ_CITY\"/O=\"$EASYRSA_REQ_ORG\"/OU=\"$EASYRSA_REQ_OU\""
 fi
 
+[[ $STEP != "request" ]] || exit 0
 # Sign request. Bypass "yes" with export EASYRSA_BATCH=1 
 ./easyrsa sign-req client "$CERT_NAME"
+fi
+cd "$EASY_RSA"
 # Fix for /name in index.txt
 
 # Check if 2FA was specified. If not - set to none.

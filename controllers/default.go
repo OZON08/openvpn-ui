@@ -49,6 +49,9 @@ func (c *MainController) Get() {
 	if crl, err := lib.ReadCRL(); err == nil && c.Userinfo.IsAdmin && crl.EndsSoon() {
 		c.Data["crl"], c.Data["crlEnd"] = crl, crl.Expires.UTC().Format(time.DateOnly)
 	}
+	if c.Userinfo.IsAdmin {
+		c.Data["signer"] = lib.ReadSigner()
+	}
 	c.Data["serverversion"] = lib.ServerVersion(state.GlobalCfg.OVConfigPath)
 
 	pid, err := client.GetPid()

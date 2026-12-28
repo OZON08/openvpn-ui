@@ -19,6 +19,7 @@ func (c *DangerController) Get() {
 	c.Data["breadcrumbs"] = &BreadCrumbs{
 		Title: "Maintenance",
 	}
+	c.Data["signer"] = lib.UsesSigner()
 }
 
 // @router /pki/delete/:key [post]
@@ -28,7 +29,7 @@ func (c *DangerController) DeletePKI() {
 	//logs.Info("Controller: Deleting:", name)
 	if err := lib.DeletePKI(name); err != nil {
 		logs.Error(err)
-		flash.Error("%s", err.Error())
+		flash.Error("%s", c.signerError(err, err.Error()))
 	} else {
 		flash.Success(c.T("Success! The \"%s\" has been deleted"), name)
 		c.audit("pki.delete", name)
@@ -43,7 +44,7 @@ func (c *DangerController) InitPKI() {
 	//logs.Info("Controller: Runing init for:", name)
 	if err := lib.InitPKI(name); err != nil {
 		logs.Error(err)
-		flash.Error("%s", err.Error())
+		flash.Error("%s", c.signerError(err, err.Error()))
 	} else {
 		flash.Success(c.T("Success! The \"%s\" has been initialized."), name)
 	}

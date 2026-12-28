@@ -21,6 +21,9 @@ func DeletePKI(name string) error {
 	if !SafeNameRegex.MatchString(name) {
 		return errors.New("invalid name")
 	}
+	if UsesSigner() && (name == "remove_pki" || name == "remove_all") {
+		return ErrKeepsAuthority
+	}
 	cmd := exec.Command("/bin/bash", "/opt/scripts/remove.sh", name)
 	cmd.Dir = state.GlobalCfg.OVConfigPath
 	cmd.Env = buildOpenVPNEnv()
@@ -39,6 +42,14 @@ func DeletePKI(name string) error {
 func InitPKI(name string) error {
 	if !SafeNameRegex.MatchString(name) {
 		return errors.New("invalid name")
+	}
+	if UsesSigner() {
+		switch name {
+		case "init-pki", "build_ca", "gen_req", "init_all":
+			return ErrKeepsAuthority
+		case "gen_crl":
+			return RenewCRL()
+		}
 	}
 	cmd := exec.Command("/bin/bash", "/opt/scripts/generate_ca_and_server_certs.sh", name)
 	cmd.Dir = state.GlobalCfg.OVConfigPath

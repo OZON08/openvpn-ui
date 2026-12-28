@@ -173,7 +173,7 @@ func (a *Authority) Sign(csrPEM []byte, days int) ([]byte, error) {
 	case a.isServer(name):
 		reason = "this name belongs to the server"
 	case days < 1 || days > a.limits.MaxDays:
-		reason = fmt.Sprintf("the certificate may be valid for 1 to %d days", a.limits.MaxDays)
+		reason = "the certificate would be valid for more days than SIGNER_MAX_DAYS allows"
 	}
 	if reason != "" {
 		return nil, a.refuse(name, reason)
