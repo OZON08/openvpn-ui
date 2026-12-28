@@ -1,6 +1,6 @@
 # Design: the CA key in a container of its own
 
-Status: draft, waits for approval by OZON08
+Status: approved by OZON08 on 2026-12-28, plan in [2026-12-28-ca-signer.md](../plans/2026-12-28-ca-signer.md)
 
 ## Goal
 
