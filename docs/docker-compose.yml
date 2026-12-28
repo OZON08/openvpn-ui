@@ -2,7 +2,7 @@
 services:
     openvpn:
         container_name: openvpn
-        image: ozon08/openvpn-server:0.6
+        image: ozon08/openvpn-server:0.7
         ports:
             - "1194:1194/udp"   # openvpn UDP port
             # - "1194:1194/tcp"   # openvpn TCP port
@@ -47,7 +47,7 @@ services:
 
     openvpn-ui:
         container_name: openvpn-ui
-        image: ozon08/openvpn-ui:0.11
+        image: ozon08/openvpn-ui:0.12
         environment:
             - OPENVPN_ADMIN_USERNAME=${OPENVPN_ADMIN_USERNAME}
             - OPENVPN_ADMIN_PASSWORD=${OPENVPN_ADMIN_PASSWORD}

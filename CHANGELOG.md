@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-28
+
+### Upgrade notes
+
+- **Change the image tag from `ozon08/openvpn-ui:0.11` to `ozon08/openvpn-ui:0.12`.** The tag `0.11` stays on 0.11.0 and gets no more security fixes.
+- **The access rights need `ozon08/openvpn-server:0.7`.** Its tag `0.6` gets no more security fixes either. Updating the server interrupts all clients once, and containers with `network_mode: service:openvpn` must be recreated together with it. With an older server, everything else works as before.
+- Nothing changes until you choose access rights for a range. Certificates, `.ovpn` files and static IPs stay as they are.
+- With `openvpn-server` 0.7, the UI does not need the settings `TRUST_SUB` and `GUEST_SUB` any more.
+- You can go back to 0.11.0 with the same database. The server keeps the last access rights, but 0.11.0 does not show them, and changes of ranges there do not reach the server. To remove all restrictions before, choose "Home network and internet" for each range.
+- From an earlier version, follow the upgrade notes of 0.11.0, 0.10.1 and 0.10.0 below.
+
+### Added
+
+- **Access rights for each IP range** — clients of a range reach the home network and the internet, only the home network, or only the internet. The server applies a change within seconds, and nobody has to connect again. The page shows a right as active only after the server has confirmed it. See the [README](README.md#access-rights-of-a-range).
+- **Hints for restricted ranges** — for example if the clients get a DNS server that they cannot reach.
+
 ### Fixed
 
 - **Logo in the dark theme** — the logo in the menu was black on a dark background and is now white.

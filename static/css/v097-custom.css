@@ -305,7 +305,7 @@ body.dark-mode .brand-image { filter: invert(1); box-shadow: none !important; }
 }
 .form-control:focus { border-color: var(--v097-accent) !important; box-shadow: 0 0 0 3px rgba(99,102,241,.15) !important; }
 .form-control::placeholder { color: var(--v097-text-mute) !important; }
-label, .control-label { color: var(--v097-text) !important; font-weight: 500 !important; font-size: 13px !important; }
+label, .control-label, .field-legend { color: var(--v097-text) !important; font-weight: 500 !important; font-size: 13px !important; }
 .text-muted { color: var(--v097-text-mute) !important; font-size: 12px !important; }
 .input-group-text { background: var(--v097-surface-2) !important; border: 1px solid var(--v097-border) !important; color: var(--v097-text-soft) !important; }
 
@@ -428,8 +428,7 @@ hr { border-color: var(--v097-border-soft) !important; }
 .qr-code { display: block; max-width: 100%; margin-bottom: 1rem; padding: 12px; background: #fff; border-radius: var(--v097-radius-sm); }
 .two-factor-code { max-width: 320px; }
 .narrow-form { max-width: 480px; }
-/* Looks like the other labels */
-.field-legend { margin-bottom: .5rem; font-size: 1rem; font-weight: 700; }
+.field-legend { margin-bottom: .5rem; }
 .field-error { margin: .25rem 0 0; color: var(--v097-danger-text); font-size: .875rem; font-weight: 600; }
 .alert .alert-link { color: inherit; text-decoration: underline; }
 [aria-invalid="true"] { border-color: var(--v097-danger-text) !important; }
