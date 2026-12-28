@@ -13,6 +13,10 @@
 
 <img src="https://github.com/OZON08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Create-Cert.png" alt="OpenVPN-UI Create Certificate screen" width="1000" border="1" />
 
+<img src="https://github.com/OZON08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Ranges.png" alt="OpenVPN-UI IP ranges screen" width="1000" border="1" />
+
+<img src="https://github.com/OZON08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Change-IP.png" alt="OpenVPN-UI Change the static IP screen" width="1000" border="1" />
+
 <img src="https://github.com/OZON08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-EasyRsaVars.png" alt="OpenVPN-UI EasyRSA vars screen" width="1000" border="1" />
 
 <img src="https://github.com/OZON08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Maintenance.png" alt="OpenVPN-UI Maintenance screen" width="1000" border="1" />

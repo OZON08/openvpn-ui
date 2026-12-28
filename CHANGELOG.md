@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **IP ranges** — administrators divide the networks of the server into named ranges, for example for family, devices and guests, and pick a free address from them when they create a certificate. The page also shows how to keep dynamic addresses out of the ranges. See the [README](README.md#ip-ranges).
+- **Change the static IP of a client** — with the button "Change IP" on the page "Certificates". The certificate and the `.ovpn` file stay as they are.
+- **Optional settings `TRUST_SUB` and `GUEST_SUB`** — with the same values as in the container of the server, the page "IP ranges" names the access rights of each network.
+
+### Fixed
+
+- **No static IP twice** — with the same address, the second client could not connect. OpenVPN UI now refuses an address that is taken, outside the networks of the server or reserved.
+- **Removed certificates free their static IP** — the file in `staticclients` stayed behind, also after a failed creation, and a new client with the same name got the old address.
+- **Wide tables can be scrolled on phones** — the right part, such as the buttons in the list of certificates, was cut off.
+
 ## [0.10.1] - 2026-12-28
 
 ### Upgrade notes

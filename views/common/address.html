@@ -1,0 +1,21 @@
+<div class="form-group">
+  <label for="staticip">{{t $.Lang "Static IP"}}</label>
+  <select class="form-control" id="staticip" name="staticip" aria-describedby="staticip-help{{if .addressProblem}} staticip-error{{end}}"{{if .addressProblem}} aria-invalid="true" autofocus{{end}}>
+    <option value="">{{t $.Lang "Dynamic, the server chooses"}}</option>
+    {{if .currentAddress}}<option value="{{.currentAddress}}"{{if eq .currentAddress .chosenAddress}} selected{{end}}>{{.currentAddress}} ({{t $.Lang "current"}})</option>{{end}}
+    {{range .addressRanges}}
+    <optgroup label="{{.Name}} ({{len .Free}} {{t $.Lang "free"}})">
+      {{range .Free}}<option value="{{.}}"{{if eq . $.chosenAddress}} selected{{end}}>{{.}}</option>
+      {{end}}
+    </optgroup>
+    {{end}}
+    <option value="other"{{if eq .chosenAddress "other"}} selected{{end}}>{{t $.Lang "Other address"}}</option>
+  </select>
+  {{if .addressProblem}}<p class="field-error" id="staticip-error" role="alert">{{.addressProblem}}</p>{{end}}
+  <small class="form-text text-muted" id="staticip-help">{{t $.Lang "The groups are the ranges of the page"}} <a href="{{urlfor "RangesController.Get"}}">{{t $.Lang "IP ranges"}}</a>.</small>
+</div>
+<div class="form-group">
+  <label for="otherip">{{t $.Lang "Other address"}}</label>
+  <input type="text" class="form-control" id="otherip" name="otherip" value="{{.otherAddress}}" maxlength="15" autocomplete="off" placeholder="10.0.70.7" aria-describedby="otherip-help">
+  <small class="form-text text-muted" id="otherip-help">{{t $.Lang "Only for \"Other address\": a free address in a network of the server."}}</small>
+</div>

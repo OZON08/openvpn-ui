@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -17,7 +18,6 @@ import (
 
 type NewCertParams struct {
 	Name       string `form:"Name" valid:"Required;"`
-	Staticip   string `form:"staticip"`
 	Passphrase string `form:"passphrase"`
 	ExpireDays string `form:"EasyRSACertExpire"`
 	Email      string `form:"EasyRSAReqEmail"`
@@ -140,6 +140,8 @@ func (c *CertificatesController) showCerts() {
 		logs.Error(err)
 	}
 	lib.Dump(certs)
+	clients := lib.OpenStaticClients()
+	clients.ShowIn(certs)
 
 	if !c.Userinfo.IsAdmin {
 		allowed, _ := models.CertsForUser(c.Userinfo.Id)
@@ -157,8 +159,8 @@ func (c *CertificatesController) showCerts() {
 	}
 
 	if c.Userinfo.IsAdmin {
-		conf, _ := os.ReadFile(filepath.Join(state.GlobalCfg.OVConfigPath, "server.conf"))
-		c.Data["withoutGateway"] = lib.ClientsWithoutGateway(string(conf), lib.StaticClientsDir())
+		c.Data["withoutGateway"] = clients.WithoutGateway()
+		c.showAddresses(clients, "")
 	}
 
 	c.Data["certificates"] = &certs
@@ -198,9 +200,13 @@ func (c *CertificatesController) Post() {
 				return
 			}
 			logs.Info("Controller: Creating certificate %s", cParams.Name)
-			if err := lib.CreateCertificate(cParams.Name, cParams.Staticip, cParams.Passphrase, cParams.ExpireDays, cParams.Email, cParams.Country, cParams.Province, cParams.City, cParams.Org, cParams.OrgUnit, cParams.TFAName, cParams.TFAIssuer); err != nil {
+			address, err := c.chosenAddress()
+			if err == nil {
+				err = lib.CreateCertificate(cParams.Name, address, connectedAddresses(), cParams.Passphrase, cParams.ExpireDays, cParams.Email, cParams.Country, cParams.Province, cParams.City, cParams.Org, cParams.OrgUnit, cParams.TFAName, cParams.TFAIssuer)
+			}
+			if err != nil {
 				logs.Error(err)
-				flash.Error("%s", err.Error())
+				flash.Error("%s", c.addressError(err))
 				flash.Store(&c.Controller)
 			} else {
 				flash.Success(c.T("Success! Certificate for the name \"%s\" has been created"), cParams.Name)
@@ -300,7 +306,7 @@ func validateCertParams(cert NewCertParams) map[string]map[string]string {
 	return nil
 }
 
-// clearFreeCertName removes the assignments of a name no listed certificate uses.
+// clearFreeCertName removes the assignments and the address of a name no listed certificate uses.
 func clearFreeCertName(name string) error {
 	certs, err := lib.ReadCerts(filepath.Join(state.GlobalCfg.OVConfigPath, "pki/index.txt"))
 	if err != nil {
@@ -311,7 +317,8 @@ func clearFreeCertName(name string) error {
 			return nil
 		}
 	}
-	return models.RemoveCertAssignments(name)
+	_, err = lib.OpenStaticClients().Set(name, "", nil)
+	return errors.Join(err, models.RemoveCertAssignments(name))
 }
 
 // saveProfile renders a client profile in the TLS mode of the server config.

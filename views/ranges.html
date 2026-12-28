@@ -1,0 +1,118 @@
+{{ template "layout/base.html" . }}
+
+{{define "head"}}
+<title>{{t $.Lang "IP ranges"}} – OpenVPN UI</title>
+{{end}}
+
+{{define "body"}}
+{{template "common/alert.html" .}}
+{{if .networksError}}<div class="alert alert-warning" role="alert">{{.networksError}}</div>{{end}}
+{{if .inPool}}
+<div class="alert alert-warning" role="alert">
+  <p>{{t $.Lang "The server also gives out addresses of these ranges dynamically:"}} {{range $i, $r := .inPool}}{{if $i}}, {{end}}{{.Name}}{{end}}.
+     {{t $.Lang "A client cannot connect while another one has its static IP."}}</p>
+  {{if .poolAdvice}}
+  <p>{{t $.Lang "These lines keep the dynamic addresses out of your ranges. Enter them under"}} <a class="alert-link" href="{{urlfor "OVConfigController.Get"}}">OpenVPN Server</a>:</p>
+  <ul>
+    <li>{{t $.Lang "Server (Trusted VPN Subnet)"}}: <code class="text-reset">{{index .poolAdvice 0}}</code></li>
+    <li>{{t $.Lang "In a free custom option:"}} <code class="text-reset">{{index .poolAdvice 1}}</code></li>
+  </ul>
+  <p class="mb-0">{{t $.Lang "Saving there restarts the server, and all clients connect again."}}</p>
+  {{else}}<p class="mb-0">{{t $.Lang "Make the ranges smaller, so that room is left for dynamic addresses."}}</p>{{end}}
+</div>
+{{end}}
+
+<p>{{t $.Lang "A range is a named part of a network, for example for family, devices or guests. When you create a certificate or change an address, you pick a free address from it. The networks come from the server configuration."}}</p>
+
+{{range .networks}}
+<div class="card">
+  <div class="card-header"><h2 class="card-title">{{t $.Lang "Network"}} {{.Network}}</h2></div>
+  <div class="card-body">
+    <p>{{if .Server}}{{t $.Lang "Network of the server, also for dynamic addresses."}}{{else}}{{t $.Lang "Additional network, only for static addresses."}}{{end}}
+       {{if .Access}}<br>{{.Access}}{{end}}</p>
+    {{if .Ranges}}
+    <div class="table-responsive">
+      <table class="table">
+        <thead><tr>
+          <th scope="col">Name</th><th scope="col">{{t $.Lang "Addresses"}}</th><th scope="col">{{t $.Lang "Taken"}}</th><th scope="col">{{t $.Lang "Description"}}</th><th scope="col">{{t $.Lang "Actions"}}</th>
+        </tr></thead>
+        <tbody>
+          {{range .Ranges}}<tr>
+            <th scope="row">{{.Name}}</th>
+            <td>{{.First}} – {{.Last}}</td>
+            <td>{{.Taken}} {{t $.Lang "of"}} {{.Size}}</td>
+            <td>{{.Description}}</td>
+            <td>
+              <a href="{{urlfor "RangesController.Get"}}?edit={{.Id}}#range-form" class="btn btn-default btn-sm">{{t $.Lang "Edit"}}<span class="sr-only"> {{.Name}}</span></a>
+              <form action="{{urlfor "RangesController.Delete" ":id" .Id}}" method="post" class="d-inline">{{$.xsrfdata}}<button type="submit" class="btn btn-danger btn-sm">{{t $.Lang "Delete"}}<span class="sr-only"> {{.Name}}</span></button></form>
+            </td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{else}}<p class="text-muted mb-0">{{t $.Lang "No ranges yet."}}</p>{{end}}
+  </div>
+</div>
+{{end}}
+
+{{if .outside}}
+<div class="card">
+  <div class="card-header"><h2 class="card-title">{{t $.Lang "Ranges without a network"}}</h2></div>
+  <div class="card-body">
+    <p>{{t $.Lang "These ranges are in no network of the server and offer no addresses."}} {{t $.Lang "Clients keep their addresses."}}</p>
+    <div class="table-responsive">
+      <table class="table">
+        <thead><tr>
+          <th scope="col">Name</th><th scope="col">{{t $.Lang "Addresses"}}</th><th scope="col">{{t $.Lang "Description"}}</th><th scope="col">{{t $.Lang "Actions"}}</th>
+        </tr></thead>
+        <tbody>
+          {{range .outside}}<tr>
+            <th scope="row">{{.Name}}</th>
+            <td>{{.First}} – {{.Last}}</td>
+            <td>{{.Description}}</td>
+            <td>
+              <a href="{{urlfor "RangesController.Get"}}?edit={{.Id}}#range-form" class="btn btn-default btn-sm">{{t $.Lang "Edit"}}<span class="sr-only"> {{.Name}}</span></a>
+              <form action="{{urlfor "RangesController.Delete" ":id" .Id}}" method="post" class="d-inline">{{$.xsrfdata}}<button type="submit" class="btn btn-danger btn-sm">{{t $.Lang "Delete"}}<span class="sr-only"> {{.Name}}</span></button></form>
+            </td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{{end}}
+
+<div class="card" id="range-form">
+  <div class="card-header"><h2 class="card-title">{{if .form.Id}}{{t $.Lang "Edit range"}}{{else}}{{t $.Lang "New range"}}{{end}}</h2></div>
+  <div class="card-body">
+    <form action="{{urlfor "RangesController.Post"}}" method="post" class="narrow-form">
+      {{ .xsrfdata }}
+      {{if .form.Id}}<input type="hidden" name="id" value="{{.form.Id}}">{{end}}
+      <div class="form-group">
+        <label for="range-name">{{t $.Lang "Name"}}</label>
+        <input type="text" class="form-control" id="range-name" name="name" value="{{.form.Name}}" maxlength="64" autocomplete="off" required{{if eq .errorField "name"}} aria-invalid="true" aria-describedby="range-name-error" autofocus{{end}}>
+        {{if eq .errorField "name"}}<p class="field-error" id="range-name-error" role="alert">{{.errorText}}</p>{{end}}
+      </div>
+      <div class="form-group">
+        <label for="range-first">{{t $.Lang "First address"}}</label>
+        <input type="text" class="form-control" id="range-first" name="first" value="{{.form.First}}" maxlength="15" autocomplete="off" placeholder="10.0.70.10" required{{if eq .errorField "first"}} aria-invalid="true" aria-describedby="range-first-error" autofocus{{end}}>
+        {{if eq .errorField "first"}}<p class="field-error" id="range-first-error" role="alert">{{.errorText}}</p>{{end}}
+      </div>
+      <div class="form-group">
+        <label for="range-last">{{t $.Lang "Last address"}}</label>
+        <input type="text" class="form-control" id="range-last" name="last" value="{{.form.Last}}" maxlength="15" autocomplete="off" placeholder="10.0.70.49" required{{if eq .errorField "last"}} aria-invalid="true" aria-describedby="range-last-error" autofocus{{else}} aria-describedby="range-last-help"{{end}}>
+        {{if eq .errorField "last"}}<p class="field-error" id="range-last-error" role="alert">{{.errorText}}</p>{{end}}
+        <small class="form-text text-muted" id="range-last-help">{{t $.Lang "In the same network, at most 512 addresses."}}</small>
+      </div>
+      <div class="form-group">
+        <label for="range-description">{{t $.Lang "Description (optional)"}}</label>
+        <input type="text" class="form-control" id="range-description" name="description" value="{{.form.Description}}" maxlength="255" autocomplete="off">
+      </div>
+      <button type="submit" class="btn btn-primary">{{t $.Lang "Save"}}</button>
+      {{if .form.Id}}<a href="{{urlfor "RangesController.Get"}}" class="btn btn-default">{{t $.Lang "Back"}}</a>{{end}}
+    </form>
+  </div>
+</div>
+{{end}}

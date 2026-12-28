@@ -128,12 +128,12 @@ func (c *BaseController) clientAddress() string {
 }
 
 // audit records an action of the logged-in user, or of nobody before the login.
-func (c *BaseController) audit(action, target string) {
+func (c *BaseController) audit(action, target string, detail ...string) {
 	var user models.User
 	if c.Userinfo != nil {
 		user = *c.Userinfo
 	}
-	models.WriteAuditLog(user.Id, user.Login, action, target, "", c.clientAddress())
+	models.WriteAuditLog(user.Id, user.Login, action, target, strings.Join(detail, " "), c.clientAddress())
 }
 
 // restartFlash stops the process of a container and reports the outcome.

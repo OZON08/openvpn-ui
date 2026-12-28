@@ -42,6 +42,9 @@ func Init(configDir string) {
 	web.Router("/grafana/*", &controllers.GrafanaController{}, "*:Proxy")
 	web.Router("/api-docs", &controllers.APIDocsController{})
 	web.Router("/auditlog", &controllers.AuditLogController{})
+	web.Router("/ranges", &controllers.RangesController{})
+	web.Router("/ranges/delete/:id:int", &controllers.RangesController{}, "post:Delete")
+	web.Router("/certificates/address/:key", &controllers.AddressController{})
 
 	web.Include(&controllers.CertificatesController{ConfigDir: configDir})
 	web.Include(&controllers.DangerController{})

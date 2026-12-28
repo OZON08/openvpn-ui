@@ -24,7 +24,7 @@ SERVER, UI, CLIENT = 'stacktest-openvpn', 'stacktest-ui', 'stacktest-client'
 URL = 'http://127.0.0.1:18080'
 PASSWORD = 'Stack-Test-Passw0rd'  # only used by the containers of this test
 CONNECTED = 'Initialization Sequence Completed'
-PAGES = ('/certificates', '/profile', '/2fa', '/settings', '/ov/config', '/ov/clientconfig', '/easyrsa/config', '/dangerzone',
+PAGES = ('/ranges', '/certificates', '/profile', '/2fa', '/settings', '/ov/config', '/ov/clientconfig', '/easyrsa/config', '/dangerzone',
          '/monitor', '/auditlog', '/logs', '/api-docs', '/api/docs/index.html')
 
 
@@ -179,18 +179,22 @@ class Stack:
         self.check('server starts with a new PKI', wait(self.server_ready, 240), logs(SERVER, '--tail', '15'))
         docker('run', '-d', '--name', UI, '--network', NETWORK, '--restart', 'always', '-p', '127.0.0.1:18080:8080',
                '-e', 'OPENVPN_ADMIN_USERNAME=admin', '-e', f'OPENVPN_ADMIN_PASSWORD={PASSWORD}',
+               '-e', 'TRUST_SUB=10.0.70.0/24', '-e', 'GUEST_SUB=10.0.71.0/24',
                *self.mounts(('log', '/etc/openvpn/log:ro'), ('log', '/var/log/openvpn:ro'),
                             ('db', '/opt/openvpn-ui/db'), ('pki', '/usr/share/easy-rsa/pki')),
                self.ui_image, check=True)
         self.check('UI answers', wait(self.ui_ready, 40), logs(UI, '--tail', '15'))
 
-    def connects(self, profile, *command):
-        """Starts a VPN client and returns whether it connects, and the output of the command in it or the end of its log."""
+    def start_client(self, profile):
         docker('rm', '-f', CLIENT)
         docker('run', '-d', '--name', CLIENT, '--network', NETWORK, '--cap-add', 'NET_ADMIN',
                '--device', '/dev/net/tun', '-v', f'{profile}:/client.ovpn:ro', '--entrypoint', 'openvpn',
                self.server_image, '--config', '/client.ovpn', '--connect-retry-max', '2', '--connect-timeout', '8',
                check=True)
+
+    def connects(self, profile, *command):
+        """Starts a VPN client and returns whether it connects, and the output of the command in it or the end of its log."""
+        self.start_client(profile)
         connected = wait(lambda: CONNECTED in logs(CLIENT), 20)
         log = docker('exec', CLIENT, *command).stdout if connected and command else logs(CLIENT)[-600:]
         docker('rm', '-f', CLIENT)
@@ -200,7 +204,7 @@ class Stack:
 
     def create_certificate(self, name, address=''):
         form = Forms(self.admin.open('/certificates')).having('Name')
-        form.update(Name=name, staticip=address, passphrase='', TFAName=name, TFAIssuer='Test')
+        form.update(Name=name, staticip='other' if address else '', otherip=address, passphrase='', TFAName=name, TFAIssuer='Test')
         return self.admin.open('/certificates', form)
 
     def certificate_action(self, action, name):
@@ -312,6 +316,38 @@ class Stack:
         new.open('/certificates/alice')
         self.check('new user does not get the certificate', new.status == 403, new.status)
 
+    def client_route(self):
+        return docker('exec', CLIENT, 'ip', 'route', 'get', '203.0.113.1').stdout
+
+    def check_addresses(self):
+        page = self.admin.open('/ranges')
+        self.check('rights of the networks', b'Full access' in page and b'Guests: internet' in page)
+        body = self.admin.open('/ranges', dict(name='Guests', first='10.0.71.10', last='10.0.71.19', description=''))
+        self.check('create a range', b'alert-success' in body and b'10.0.71.10' in body, alerts(body))
+        self.check('free addresses of the range are offered', b'<option value="10.0.71.10"' in self.admin.open('/certificates'))
+        self.create_certificate('ranged', '10.0.71.10')
+        body = self.create_certificate('twin', '10.0.71.10')
+        self.check('address is not given out twice', b'alert-danger' in body and b'/certificates/twin"' not in body, alerts(body))
+
+        self.start_client(self.profile('ranged'))
+        self.check('client has the address of the range', wait(lambda: 'src 10.0.71.10' in self.client_route(), 20), self.client_route())
+        path = '/certificates/address/ranged'
+        self.admin.open(path)
+        body = self.admin.open(path, {'staticip': '10.0.71.11', 'otherip': '', 'disconnect': '1'})
+        self.check('change the address', b'alert-success' in body, alerts(body))
+        self.check('client is back with the new address in the tunnel',
+                   wait(lambda: 'dev tun0 src 10.0.71.11' in self.client_route(), 15), self.client_route())
+        docker('rm', '-f', CLIENT)
+        # The server keeps the session of a vanished client for minutes, or for seconds after this
+        self.admin.open(path, {'staticip': '10.0.71.12', 'otherip': '', 'disconnect': '1'})
+        free = b'<option value="10.0.71.12"'
+        taken = free not in self.admin.open('/certificates')
+        self.certificate_action('revoke', 'ranged')
+        self.certificate_action('burn', 'ranged')
+        self.check('a removed certificate frees its address', taken and free in self.admin.open('/certificates'))
+        self.check('an ended session frees its address',
+                   wait(lambda: b'<option value="10.0.71.11"' in self.admin.open('/certificates'), 15))
+
     def check_guest_network(self):
         self.create_certificate('guest', '10.0.71.33')
         connected, route = self.connects(self.profile('guest'), 'ip', 'route', 'get', '203.0.113.1')
@@ -361,6 +397,7 @@ class Stack:
             self.check_access()
             self.check_revocation()
             self.check_guest_network()
+            self.check_addresses()
             self.check_server_config()
             self.check_process()
         except Exception as error:  # a stopped test is a failed test

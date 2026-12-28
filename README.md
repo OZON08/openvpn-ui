@@ -25,6 +25,7 @@ Quick to deploy and easy to use, makes work with small OpenVPN environments a br
 * Supports OpenVPN **tunnel**(`dev tun`) or **bridge**(`dev tap`) server configurations
 * Easy to **generate**, **download**, **renew**, **revoke**, **delete** and **view** client certificates
 * Client can have secret **passphrase** and **static IP** assigned during client certificate generation
+* [IP ranges](#ip-ranges) with names, for example for family, devices and guests, to pick a free static IP from. The static IP of a client can be changed later
 * Two factor authentication (**[2FA/MFA](https://github.com/OZON08/openvpn-ui#two-factor-authentication-2fa)**) support for VPN connections
 * [Two-factor authentication for the login to the UI](#two-factor-authentication-for-the-login), with an authenticator app or codes by email, optional or required for all users
 * **Change predefined EasyRSA vars** including certificates and CRL expiration time
@@ -88,6 +89,9 @@ A container with `network_mode: service:openvpn` loses its network when `openvpn
        environment:
            - OPENVPN_ADMIN_USERNAME={{ ovpnui_user }}
            - OPENVPN_ADMIN_PASSWORD={{ ovpnui_password }}
+           # Optional, the same values as in the container of the server. They name the rights on the page "IP ranges"
+           - TRUST_SUB=10.0.70.0/24
+           - GUEST_SUB=10.0.71.0/24
        ports:
            - "8080:8080/tcp"
        volumes:
@@ -697,7 +701,7 @@ However you can be desired to share internet over VPN with specific, Guest Clien
 </p>
 
 To assign desired subnet policy to the specific client, you have to define static IP address for the client during its profile/Certificate creation.
-To do that, just enter `"Static IP (optional)"` field in `"Certificates"` page and press `"Create"` button.
+To do that, choose an address in the field `"Static IP"` when you create the certificate, or later with the button `"Change IP"` on the `"Certificates"` page. See [IP ranges](#ip-ranges).
 
 A client outside the `server` network also needs a gateway in its own network. Without it, the client connects, but its traffic does not use the VPN. OpenVPN UI writes both lines for new certificates and lists existing clients without a gateway on the `"Certificates"` page. A file written by hand looks like this:
 
@@ -708,6 +712,27 @@ push "route-gateway 10.0.71.1"
 ```
 
 > Keep in mind, by default, all the clients have full access, so you don't need to specifically configure static IP for your own devices, your home devices always will land to **"Trusted"** subnet by default. 
+
+### IP ranges
+
+Under `"Configuration > IP ranges"`, administrators divide the networks of the server into named ranges, for example for family, devices and guests. The networks come from `server.conf`: the one in `server`, and each additional one in a `route` line. A range has at most 512 addresses, lies in one network and does not overlap another range.
+
+<img src="https://github.com/OZON08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Ranges.png" alt="IP ranges in the networks of the server" width="600" border="1" />
+
+The field `"Static IP"` then offers the free addresses of each range. OpenVPN UI refuses an address that another client has or uses at the moment. When a certificate is removed, its address is free again.
+
+To change the address of an existing client, press `"Change IP"` on the `"Certificates"` page. The certificate and the `.ovpn` file stay as they are. The new address applies from the next connection on, or after a few seconds with `"End the current connection now"`.
+
+<img src="https://github.com/OZON08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Change-IP.png" alt="Change the static IP of a client" width="600" border="1" />
+
+**Access rights** belong to the network, not to the range: `openvpn-server` gives clients in `TRUST_SUB` full access and keeps clients in `GUEST_SUB` away from the home network. Set both variables in the container of OpenVPN UI too, and the page names the rights of each network. They only change this text.
+
+**Dynamic addresses:** by default, the server gives clients without a static IP any address of its network, also one of your ranges. A client cannot connect while another one has its static IP. The page warns about it and shows two lines for `server.conf` that keep the dynamic addresses out of your ranges, such as:
+
+```shell
+server 10.0.70.0 255.255.255.0 nopool
+ifconfig-pool 10.0.70.100 10.0.70.254 255.255.255.0
+```
 
 ### Firewall rules
 
@@ -869,7 +894,7 @@ Procedure for 2FA generation is the same as for regular certificate, but you hav
 
 > **Note**: For Multifactor Authentication (MFA), you can add one more password by completing **`Passphrase`** option. 
 
-Both **`Passphrase`** and **`Client Static IP`** are optional parameters.
+Both **`Passphrase`** and **`Static IP`** are optional parameters.
 
 When you complete all the fields, click on **`Create`** and your new 2FA Certificate will be ready.
 
@@ -1329,6 +1354,10 @@ Then, if your user have enough privilegies you can Create new profile or manage 
 <img src="https://github.com/OZON08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Certs.png" alt="OpenVPN-UI Certificates screen" width="1000" border="1" />
 
 <img src="https://github.com/OZON08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Create-Cert.png" alt="OpenVPN-UI Create Certificate screen" width="1000" border="1" />
+
+<img src="https://github.com/OZON08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Ranges.png" alt="OpenVPN-UI IP ranges screen" width="1000" border="1" />
+
+<img src="https://github.com/OZON08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Change-IP.png" alt="OpenVPN-UI Change the static IP screen" width="1000" border="1" />
 
 <img src="https://github.com/OZON08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-Certs-Details-Expire.png" alt="OpenVPN-UI Expire Certificate details" width="1000" border="1" />
 
