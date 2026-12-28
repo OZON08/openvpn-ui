@@ -209,6 +209,25 @@ func TestFailedCertificateActionsAreReported(t *testing.T) {
 	}
 }
 
+func TestCertificatePageNamesClientsWithoutGateway(t *testing.T) {
+	conf := filepath.Join(state.GlobalCfg.OVConfigPath, "server.conf")
+	clients := filepath.Join(state.GlobalCfg.OVConfigPath, "staticclients")
+	must(os.WriteFile(conf, []byte("server 10.0.70.0 255.255.255.0\nroute 10.0.71.0 255.255.255.0\n"), 0o600))
+	must(os.MkdirAll(clients, 0o755))
+	must(os.WriteFile(filepath.Join(clients, "hatter"), []byte("ifconfig-push 10.0.71.33 255.255.255.0\n"), 0o600))
+	t.Cleanup(func() { _ = os.Remove(conf); _ = os.RemoveAll(clients) })
+	addUser(t, "gateway-admin", true)
+	addUser(t, "gateway-user", false)
+	const line = "push &#34;route-gateway 10.0.71.1&#34;"
+	page := loginAs(t, "gateway-admin").do(http.MethodGet, "/certificates", nil).Body.String()
+	if !strings.Contains(page, "staticclients/hatter") || !strings.Contains(page, line) {
+		t.Error("the administrator does not see the client and the missing line")
+	}
+	if page := loginAs(t, "gateway-user").do(http.MethodGet, "/certificates", nil).Body.String(); strings.Contains(page, "hatter") {
+		t.Error("another user sees the client")
+	}
+}
+
 func TestCreateUserRejectsBadInput(t *testing.T) {
 	addUser(t, "create-admin", true)
 	admin := loginAs(t, "create-admin")

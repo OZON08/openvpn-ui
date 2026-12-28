@@ -194,6 +194,11 @@ func trim(s string) string {
 	return strings.Trim(strings.Trim(s, "\r\n"), "\n")
 }
 
+// StaticClientsDir holds a file with the fixed address for each client that has one.
+func StaticClientsDir() string {
+	return filepath.Join(state.GlobalCfg.OVConfigPath, "staticclients")
+}
+
 func CreateCertificate(name string, staticip string, passphrase string, expiredays string, email string, country string, province string, city string, org string, orgunit string, tfaname string, tfaissuer string) error {
 	logs.Info("Lib: Creating certificate: name=%s, staticip=%s, expiredays=%s", name, staticip, expiredays)
 
@@ -240,10 +245,13 @@ func CreateCertificate(name string, staticip string, passphrase string, expireda
 
 	// Write static IP config directly (replaces the former shell echo/redirect)
 	if haveip {
-		configPath := filepath.Join("/etc/openvpn/staticclients", filepath.Base(name))
-		content := fmt.Sprintf("ifconfig-push %s 255.255.255.0\n", staticip)
+		conf, err := os.ReadFile(filepath.Join(state.GlobalCfg.OVConfigPath, "server.conf"))
+		if err != nil {
+			logs.Warn("networks of the server are unknown: %v", err)
+		}
+		configPath := filepath.Join(StaticClientsDir(), filepath.Base(name))
 		// OpenVPN reads this file as nobody. It only holds the address.
-		if err := os.WriteFile(configPath, []byte(content), 0644); err != nil {
+		if err := os.WriteFile(configPath, []byte(AddressConfig(string(conf), staticip)), 0644); err != nil {
 			return fmt.Errorf("failed to write static IP config: %w", err)
 		}
 	}

@@ -184,23 +184,23 @@ class Stack:
                self.ui_image, check=True)
         self.check('UI answers', wait(self.ui_ready, 40), logs(UI, '--tail', '15'))
 
-    def connects(self, profile):
-        """Starts a VPN client and returns whether it connects, and the end of its log."""
+    def connects(self, profile, *command):
+        """Starts a VPN client and returns whether it connects, and the output of the command in it or the end of its log."""
         docker('rm', '-f', CLIENT)
         docker('run', '-d', '--name', CLIENT, '--network', NETWORK, '--cap-add', 'NET_ADMIN',
                '--device', '/dev/net/tun', '-v', f'{profile}:/client.ovpn:ro', '--entrypoint', 'openvpn',
                self.server_image, '--config', '/client.ovpn', '--connect-retry-max', '2', '--connect-timeout', '8',
                check=True)
         connected = wait(lambda: CONNECTED in logs(CLIENT), 20)
-        log = logs(CLIENT)[-600:]
+        log = docker('exec', CLIENT, *command).stdout if connected and command else logs(CLIENT)[-600:]
         docker('rm', '-f', CLIENT)
         return connected, log
 
     # --- actions in the UI ---
 
-    def create_certificate(self, name):
+    def create_certificate(self, name, address=''):
         form = Forms(self.admin.open('/certificates')).having('Name')
-        form.update(Name=name, staticip='', passphrase='', TFAName=name, TFAIssuer='Test')
+        form.update(Name=name, staticip=address, passphrase='', TFAName=name, TFAIssuer='Test')
         return self.admin.open('/certificates', form)
 
     def certificate_action(self, action, name):
@@ -312,6 +312,11 @@ class Stack:
         new.open('/certificates/alice')
         self.check('new user does not get the certificate', new.status == 403, new.status)
 
+    def check_guest_network(self):
+        self.create_certificate('guest', '10.0.71.33')
+        connected, route = self.connects(self.profile('guest'), 'ip', 'route', 'get', '203.0.113.1')
+        self.check('traffic of a guest uses the tunnel', connected and 'dev tun0 src 10.0.71.33' in route, route)
+
     def check_revocation(self):
         body = self.certificate_action('renew', 'alice')
         self.check('renew', b'alert-success' in body, alerts(body))
@@ -355,6 +360,7 @@ class Stack:
             self.check_second_factor()
             self.check_access()
             self.check_revocation()
+            self.check_guest_network()
             self.check_server_config()
             self.check_process()
         except Exception as error:  # a stopped test is a failed test
