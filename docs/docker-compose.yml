@@ -47,7 +47,7 @@ services:
 
     openvpn-ui:
         container_name: openvpn-ui
-        image: ozon08/openvpn-ui:0.12
+        image: ozon08/openvpn-ui:0.13
         environment:
             - OPENVPN_ADMIN_USERNAME=${OPENVPN_ADMIN_USERNAME}
             - OPENVPN_ADMIN_PASSWORD=${OPENVPN_ADMIN_PASSWORD}

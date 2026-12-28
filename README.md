@@ -27,6 +27,7 @@ Quick to deploy and easy to use, makes work with small OpenVPN environments a br
 * Client can have secret **passphrase** and **static IP** assigned during client certificate generation
 * [IP ranges](#ip-ranges) with names, for example for family, devices and guests, to pick a free static IP from. The static IP of a client can be changed later
 * [Access rights for each range](#access-rights-of-a-range): home network and internet, only the home network, or only the internet
+* The key of the certificate authority can lie in [a container of its own](#ca-key-in-a-container-of-its-own) without a network, where the web interface cannot read it
 * Two factor authentication (**[2FA/MFA](https://github.com/OZON08/openvpn-ui#two-factor-authentication-2fa)**) support for VPN connections
 * [Two-factor authentication for the login to the UI](#two-factor-authentication-for-the-login), with an authenticator app or codes by email, optional or required for all users
 * **Change predefined EasyRSA vars** including certificates and CRL expiration time
@@ -86,7 +87,7 @@ A container with `network_mode: service:openvpn` loses its network when `openvpn
 ```yaml
     openvpn-ui:
        container_name: openvpn-ui
-       image: ozon08/openvpn-ui:0.12
+       image: ozon08/openvpn-ui:0.13
        environment:
            - OPENVPN_ADMIN_USERNAME={{ ovpnui_user }}
            - OPENVPN_ADMIN_PASSWORD={{ ovpnui_password }}
@@ -142,7 +143,7 @@ services:
 
     openvpn-ui:
        container_name: openvpn-ui
-       image: ozon08/openvpn-ui:0.12
+       image: ozon08/openvpn-ui:0.13
        environment:
            - OPENVPN_ADMIN_USERNAME=admin
            - OPENVPN_ADMIN_PASSWORD=gagaZush
@@ -223,7 +224,7 @@ iptables -A FORWARD -d 10.0.70.77 -s 10.0.70.88 -j DROP
 Images have an SBOM in SPDX format and a provenance record attached. Show the package list with:
 
 ```shell
-docker buildx imagetools inspect ozon08/openvpn-ui:0.12 --format '{{ json .SBOM }}'
+docker buildx imagetools inspect ozon08/openvpn-ui:0.13 --format '{{ json .SBOM }}'
 ```
 
 #### Run this image using the Dockerfile
@@ -244,7 +245,7 @@ docker run \
 -e OPENVPN_ADMIN_USERNAME='admin' \
 -e OPENVPN_ADMIN_PASSWORD='gagaZush' \
 -p 8080:8080/tcp \
-ozon08/openvpn-ui:0.12
+ozon08/openvpn-ui:0.13
 ```
 
 Run the OpenVPN Server image:
@@ -395,10 +396,10 @@ unset OPENVPN_ADMIN_PASSWORD
 
 | Tag | Moves to | Use it for |
 |---|---|---|
-| `0.12` | every 0.12 release and security fix | servers, recommended |
-| `0.11`, `0.10`, `0.9` | nothing anymore, they stay on 0.11.0, 0.10.1 and 0.9.11 | please change to `0.12` |
-| `0.12.1` | rebuilds with updated Alpine packages, but only while it is the newest version | staying on one version. It gets no fixes after the next release, and never fixes in Go code, they are released as `0.12.1.1` |
-| `0.12.1-` and a date | nothing, it is fixed. Exists from the first rebuild of a version on | going back to an earlier image |
+| `0.13` | every 0.13 release and security fix | servers, recommended |
+| `0.12`, `0.11`, `0.10`, `0.9` | nothing anymore, they stay on 0.12.1, 0.11.0, 0.10.1 and 0.9.11 | please change to `0.13` |
+| `0.13.0` | rebuilds with updated Alpine packages, but only while it is the newest version | staying on one version. It gets no fixes after the next release, and never fixes in Go code, they are released as `0.13.0.1` |
+| `0.13.0-` and a date | nothing, it is fixed. Exists from the first rebuild of a version on | going back to an earlier image |
 | `latest` | every release and security fix | trying it out |
 | `dev` | every change on `main`, amd64 only | testing |
 
@@ -461,10 +462,10 @@ docker inspect --format='{{json .Config.Labels}}' openvpn-ui
 ```shell
 docker tag $(docker inspect --format='{{.Image}}' openvpn-ui) local/openvpn-ui:backup
 ```
-3. Make sure your docker-compose.yml file is up to date with **desired new version** of image. The tag `0.12` gets every 0.12 release, a tag such as `0.10` stays on 0.10:
+3. Make sure your docker-compose.yml file is up to date with **desired new version** of image. The tag `0.13` gets every 0.13 release, a tag such as `0.10` stays on 0.10:
 ```shell
 admin@aws3:~/openvpn $ cat docker-compose.yml | grep image
-       image: ozon08/openvpn-ui:0.12
+       image: ozon08/openvpn-ui:0.13
 admin@aws3:~/openvpn $
 ```
 During the next container start, docker will use image tag from this file to deploy new container.
@@ -472,11 +473,11 @@ During the next container start, docker will use image tag from this file to dep
 ##### Upgrade Steps
 1. Pull new image to your host. Old image will be replaced:
 ```shell
-docker pull ozon08/openvpn-ui:0.12
+docker pull ozon08/openvpn-ui:0.13
 ```
 2. Confirm new image is pulled with desired version:
 ```shell
-docker inspect --format='{{json .Config.Labels}}' ozon08/openvpn-ui:0.12
+docker inspect --format='{{json .Config.Labels}}' ozon08/openvpn-ui:0.13
 {"maintainer":"Mr.Philipp <d3vilh@github.com>","version":"0.9.4"}
 ```
 3. Stop and remove old container:
@@ -597,15 +598,15 @@ docker rm openvpn-ui --force
 ```
 2. Remove updated openvpn-ui image:
 ```shell
-docker image rm ozon08/openvpn-ui:0.12
+docker image rm ozon08/openvpn-ui:0.13
 ```
 3. Restore old openvpn-ui image:
 ```shell
-docker tag local/openvpn-ui:backup ozon08/openvpn-ui:0.12
+docker tag local/openvpn-ui:backup ozon08/openvpn-ui:0.13
 ```
 4. Confirm you have old image version:
 ```shell
-docker inspect --format='{{json .Config.Labels}}' ozon08/openvpn-ui:0.12
+docker inspect --format='{{json .Config.Labels}}' ozon08/openvpn-ui:0.13
 {"maintainer":"Mr.Philipp <d3vilh@github.com>","version":"0.5"}
 ```
 
@@ -684,6 +685,77 @@ In the process of installation these vars will be copied to container volume `/e
 ```shell
 docker exec openvpn openssl crl -in /etc/openvpn/pki/crl.pem -noout -nextupdate
 ```
+
+### CA key in a container of its own
+
+Whoever has the key of the certificate authority (CA) can create valid certificates for your VPN at any time. By default it lies in `pki/private/ca.key`, where OpenVPN UI reads it to sign certificates. The optional container `openvpn-signer` keeps it instead:
+
+```mermaid
+flowchart LR
+    B[Browser] -->|HTTPS| UI
+    subgraph host[Docker host]
+        UI[openvpn-ui<br>web interface, no CA key]
+        S[openvpn-signer<br>no network, read-only]
+        V[openvpn<br>VPN server]
+        CA[(./ca<br>CA key, record)]
+        P[(./pki<br>certificates, revocation list)]
+        UI -->|"Unix socket ./signer:<br>sign, revoke, list, status"| S
+        S --- CA
+        UI --- P
+        V --- P
+    end
+```
+
+The signer decides by its own rules, whatever OpenVPN UI asks for:
+
+| Rule | Setting of `openvpn-signer` |
+|---|---|
+| It only signs certificates for clients, never for servers or other authorities, and never for the name of your server. | |
+| A certificate is valid for a limited number of days. | `SIGNER_MAX_DAYS`, 825 by default |
+| Only so many certificates in 24 hours. Revoking always works. | `SIGNER_MAX_PER_DAY`, 50 by default |
+| A revocation cannot be taken back. | |
+| Every certificate, revocation and refused request is in `ca/ledger.jsonl`. | |
+
+**What it protects against:** somebody who takes over OpenVPN UI can no longer steal the key. **What it does not protect against:** as long as they control OpenVPN UI, they can ask for certificates within these limits, and read the keys of clients, which OpenVPN UI still creates. After such an incident, compare `ca/ledger.jsonl` with your list of certificates and revoke what you do not know. Somebody with root access to the host can read everything.
+
+#### Set up the signer
+
+Your authority, all certificates, the `.ovpn` files and `server.conf` stay as they are. The VPN keeps running, only OpenVPN UI restarts. No step deletes the key.
+
+1. Make a [backup](#backup).
+2. Create both directories beside `docker-compose.yml`:
+   ```shell
+   sudo install -d -o 61196 -g 61195 -m 700 ca
+   sudo install -d -o 61196 -g 61195 -m 750 signer
+   ```
+3. In `docker-compose.yml`, add the service `openvpn-signer` and the two lines with `signer` of the service `openvpn-ui` from [`docs/docker-compose.yml`](docs/docker-compose.yml).
+4. Take over the authority. This copies the key and all revocations, and changes nothing in `pki`:
+   ```shell
+   docker compose run --rm -v ./pki:/import:ro openvpn-signer import /import
+   ```
+5. Start both containers:
+   ```shell
+   docker compose up -d openvpn-signer openvpn-ui
+   ```
+6. The start page of OpenVPN UI now shows "CA key: in the container of the signer", and a warning about the copy in the PKI. Move this copy to a safe place **outside of the server**, for example an encrypted USB stick. Check that you can read it there before you remove it here. Older backups of `pki` contain the key as well.
+
+**Back up `./ca` from now on.** It holds the key and all revocations. Without it and without your copy of the key, you can neither create nor revoke certificates.
+
+#### Certificate of the server
+
+OpenVPN UI cannot renew it any more, because the signer gives it certificates for clients only. On the host, this command signs the request that already exists. It writes a new file, so check it before you replace `pki/issued/server.crt`:
+
+```shell
+sudo cat pki/reqs/server.req | docker exec -i openvpn-signer openvpn-signer sign-server > server-new.crt
+```
+
+#### Back to signing without the signer
+
+1. Copy `ca.key` back to `pki/private/ca.key`.
+2. Remove `SIGNER_SOCKET` from `docker-compose.yml` and run `docker compose up -d openvpn-ui`.
+3. Stop the container with `docker compose stop openvpn-signer`.
+
+Certificates and revocations of the signer stay in force. To use the signer again later, keep the directory `./ca`: OpenVPN UI hands over the revocations of the meantime. New certificates of the meantime work too.
 
 ### Network configuration
 
@@ -1111,7 +1183,7 @@ Example docker-compose snippet adding the monitor env vars:
 
 ```yaml
     openvpn-ui:
-      image: ozon08/openvpn-ui:0.12
+      image: ozon08/openvpn-ui:0.13
       environment:
         - OPENVPN_ADMIN_USERNAME=admin
         - OPENVPN_ADMIN_PASSWORD=changeme

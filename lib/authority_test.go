@@ -7,8 +7,11 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -278,6 +281,10 @@ func TestSignerLearnsLaterRevocations(t *testing.T) {
 
 func TestOnlyListsOfTheAuthority(t *testing.T) {
 	s := newSigner(t)
+	s.write("pki/crl.pem", "damaged") // it could hold revocations that the signer does not know
+	if err := s.RenewCRL(); err == nil || s.read("pki/crl.pem") != "damaged" {
+		t.Errorf("a damaged list is replaced: %v", err)
+	}
 	s.issue(100, 10)
 	before := s.read("pki/crl.pem")
 	s.write("pki/ca.crt", newPKI(t).read("pki/ca.crt"))
@@ -285,9 +292,30 @@ func TestOnlyListsOfTheAuthority(t *testing.T) {
 	if err := s.RenewCRL(); err == nil || s.read("pki/crl.pem") != before {
 		t.Errorf("a foreign list is used: %v", err)
 	}
-	s.write("pki/crl.pem", "damaged") // it could hold revocations that the signer does not know
-	if err := s.RenewCRL(); err == nil || s.read("pki/crl.pem") != "damaged" {
-		t.Errorf("a damaged list is replaced: %v", err)
+}
+
+func TestOnlyTheRequestedCertificate(t *testing.T) {
+	s := newSigner(t)
+	var steps []string
+	for _, name := range []string{"carol", "dave"} {
+		s.must(s.script(&steps, name)("request"))
+	}
+	carol, err := s.Sign([]byte(s.read("pki/reqs/carol.req")), 30)
+	s.must(err)
+	s.must(s.script(&steps, "carol")("request")) // carol has another key now
+	wrong := filepath.Join(t.TempDir(), "s.sock")
+	listener, err := net.Listen("unix", wrong)
+	s.must(err)
+	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]string{"certificate": string(carol)})
+	})}
+	go func() { _ = server.Serve(listener) }()
+	t.Cleanup(func() { _ = server.Close() })
+	a := SignerAuthority{signer.Client{Socket: wrong}}
+	for _, name := range []string{"carol", "dave"} {
+		if cert, err := a.sign(name, "30"); err == nil || cert != nil {
+			t.Errorf("%s gets the certificate of somebody else", name)
+		}
 	}
 }
 
