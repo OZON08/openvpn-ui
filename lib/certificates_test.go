@@ -14,7 +14,7 @@ import (
 
 func TestValidateCertInputs_Valid(t *testing.T) {
 	err := validateCertInputs(
-		"myclient", "10.0.0.1", "365",
+		"myclient", "365",
 		"user@example.com", "DE", "Bayern", "Munich",
 		"Acme Corp", "IT", "mytoken", "MyIssuer",
 	)
@@ -25,7 +25,7 @@ func TestValidateCertInputs_Valid(t *testing.T) {
 
 func TestValidateCertInputs_EmptyOptionalFields(t *testing.T) {
 	// Only name is required; all other fields may be empty
-	err := validateCertInputs("client01", "", "", "", "", "", "", "", "", "", "")
+	err := validateCertInputs("client01", "", "", "", "", "", "", "", "", "")
 	if err != nil {
 		t.Errorf("expected no error for minimal input, got: %v", err)
 	}
@@ -41,23 +41,9 @@ func TestValidateCertInputs_InvalidName(t *testing.T) {
 		"client name", // spaces not allowed in name
 	}
 	for _, name := range cases {
-		err := validateCertInputs(name, "", "", "", "", "", "", "", "", "", "")
+		err := validateCertInputs(name, "", "", "", "", "", "", "", "", "")
 		if err == nil {
 			t.Errorf("expected error for name %q, got nil", name)
-		}
-	}
-}
-
-func TestValidateCertInputs_InvalidIP(t *testing.T) {
-	cases := []string{
-		"999.999.999.999",
-		"not-an-ip",
-		"10.0.0.1; rm -rf /",
-	}
-	for _, ip := range cases {
-		err := validateCertInputs("valid", ip, "", "", "", "", "", "", "", "", "")
-		if err == nil {
-			t.Errorf("expected error for IP %q, got nil", ip)
 		}
 	}
 }
@@ -65,7 +51,7 @@ func TestValidateCertInputs_InvalidIP(t *testing.T) {
 func TestValidateCertInputs_InvalidExpireDays(t *testing.T) {
 	cases := []string{"abc", "30; rm -rf /", "-1"}
 	for _, days := range cases {
-		err := validateCertInputs("valid", "", days, "", "", "", "", "", "", "", "")
+		err := validateCertInputs("valid", days, "", "", "", "", "", "", "", "")
 		if err == nil {
 			t.Errorf("expected error for expiredays %q, got nil", days)
 		}
@@ -75,7 +61,7 @@ func TestValidateCertInputs_InvalidExpireDays(t *testing.T) {
 func TestValidateCertInputs_InvalidTextField(t *testing.T) {
 	// Shell metacharacters must be rejected in text fields
 	injection := "Acme$(id)"
-	err := validateCertInputs("valid", "", "", "", "", "", "", injection, "", "", "")
+	err := validateCertInputs("valid", "", "", "", "", "", injection, "", "", "")
 	if err == nil {
 		t.Errorf("expected error for org %q, got nil", injection)
 	}

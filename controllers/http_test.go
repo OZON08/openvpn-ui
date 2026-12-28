@@ -1,6 +1,7 @@
 package controllers_test
 
 import (
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -209,22 +210,86 @@ func TestFailedCertificateActionsAreReported(t *testing.T) {
 	}
 }
 
-func TestCertificatePageNamesClientsWithoutGateway(t *testing.T) {
+// serverFiles writes a server.conf with two networks and the files of the clients, and returns their directory.
+func serverFiles(t *testing.T, clients map[string]string) string {
+	t.Helper()
 	conf := filepath.Join(state.GlobalCfg.OVConfigPath, "server.conf")
-	clients := filepath.Join(state.GlobalCfg.OVConfigPath, "staticclients")
+	dir := filepath.Join(state.GlobalCfg.OVConfigPath, "staticclients")
 	must(os.WriteFile(conf, []byte("server 10.0.70.0 255.255.255.0\nroute 10.0.71.0 255.255.255.0\n"), 0o600))
-	must(os.MkdirAll(clients, 0o755))
-	must(os.WriteFile(filepath.Join(clients, "hatter"), []byte("ifconfig-push 10.0.71.33 255.255.255.0\n"), 0o600))
-	t.Cleanup(func() { _ = os.Remove(conf); _ = os.RemoveAll(clients) })
+	must(os.MkdirAll(dir, 0o755))
+	for name, content := range clients {
+		must(os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600))
+	}
+	t.Cleanup(func() { _ = os.Remove(conf); _ = os.RemoveAll(dir) })
+	return dir
+}
+
+func fileText(path string) string {
+	content, _ := os.ReadFile(path)
+	return string(content)
+}
+
+func (b *browser) page(path string) string {
+	b.t.Helper()
+	return html.UnescapeString(b.do(http.MethodGet, path, nil).Body.String())
+}
+
+func TestCertificatePageNamesClientsWithoutGateway(t *testing.T) {
+	serverFiles(t, map[string]string{"hatter": "ifconfig-push 10.0.71.33 255.255.255.0\n"})
 	addUser(t, "gateway-admin", true)
 	addUser(t, "gateway-user", false)
-	const line = "push &#34;route-gateway 10.0.71.1&#34;"
-	page := loginAs(t, "gateway-admin").do(http.MethodGet, "/certificates", nil).Body.String()
-	if !strings.Contains(page, "staticclients/hatter") || !strings.Contains(page, line) {
+	page := loginAs(t, "gateway-admin").page("/certificates")
+	if !strings.Contains(page, "staticclients/hatter") || !strings.Contains(page, `push "route-gateway 10.0.71.1"`) {
 		t.Error("the administrator does not see the client and the missing line")
 	}
-	if page := loginAs(t, "gateway-user").do(http.MethodGet, "/certificates", nil).Body.String(); strings.Contains(page, "hatter") {
+	if strings.Contains(loginAs(t, "gateway-user").page("/certificates"), "hatter") {
 		t.Error("another user sees the client")
+	}
+}
+
+func TestCreateRefusesATakenAddress(t *testing.T) {
+	dir := serverFiles(t, map[string]string{"hatter": "ifconfig-push 10.0.71.33 255.255.255.0\n"})
+	addUser(t, "address-admin", true)
+	admin := loginAs(t, "address-admin")
+	for address, want := range map[string]string{
+		"10.0.71.33": `The address is already used by "hatter".`,
+		"10.0.99.1":  "The address is in no network of the server.",
+	} {
+		admin.page("/certificates")
+		w := admin.do(http.MethodPost, "/certificates", url.Values{"Name": {"newcomer"}, "staticip": {address}})
+		if page := html.UnescapeString(w.Body.String()); !strings.Contains(page, want) {
+			t.Errorf("%s: no message %q", address, want)
+		}
+	}
+	if fileText(filepath.Join(dir, "newcomer")) != "" {
+		t.Error("the address was written")
+	}
+}
+
+// The scripts for certificates only exist in the image, so every creation fails here.
+func TestFailedCreationRestoresTheAddressFile(t *testing.T) {
+	const before = "iroute 192.168.1.0 255.255.255.0\n"
+	dir := serverFiles(t, map[string]string{"prepared": before, "alice": before})
+	addUser(t, "restore-admin", true)
+	admin := loginAs(t, "restore-admin")
+	for _, name := range []string{"prepared", "alice", "newcomer"} { // alice already has a certificate
+		admin.page("/certificates")
+		admin.do(http.MethodPost, "/certificates", url.Values{"Name": {name}, "staticip": {"10.0.71.40"}})
+	}
+	files, _ := os.ReadDir(dir)
+	if len(files) != 2 || fileText(filepath.Join(dir, "prepared")) != before || fileText(filepath.Join(dir, "alice")) != before {
+		t.Errorf("left: %v", files)
+	}
+}
+
+func TestListShowsTheAddressOfTheFile(t *testing.T) {
+	addUser(t, "list-admin", true)
+	admin := loginAs(t, "list-admin")
+	for file, want := range map[string]string{"ifconfig-push 10.0.70.7 255.255.255.0\n": "10.0.70.7", "": "dynamic.pool"} {
+		serverFiles(t, map[string]string{"alice": file})
+		if page := admin.page("/certificates"); !strings.Contains(page, "/certificates/renew/alice/"+want+"/AA01/alice") {
+			t.Errorf("the list does not use %s", want)
+		}
 	}
 }
 

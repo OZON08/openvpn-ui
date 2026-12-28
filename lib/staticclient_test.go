@@ -62,20 +62,21 @@ func TestCheckAddress(t *testing.T) {
 	s := staticClients(t, clientsConf, map[string]string{"alice": "ifconfig-push 10.0.70.7 255.255.255.0\n"})
 	connected := map[string]string{"10.0.70.30": "carol", "10.0.70.31": "bob"}
 	for address, want := range map[string]error{
-		"":              nil,
-		"10.0.70.8":     nil,
-		"10.0.70.31":    nil, // bob uses it now
-		"10.0.71.200":   nil,
-		"10.0.70.0":     ErrAddressReserved,
-		"10.0.70.1":     ErrAddressReserved,
-		"10.0.70.255":   ErrAddressReserved,
-		"10.0.71.1":     ErrAddressReserved,
-		"10.0.99.1":     ErrAddressOutside,
-		"abc":           ErrAddressInvalid,
-		"2001:db8::1":   ErrAddressInvalid,
-		"10.0.70.8\nup": ErrAddressInvalid,
-		"10.0.70.7":     AddressTakenError{"alice"},
-		"10.0.70.30":    AddressTakenError{"carol"},
+		"":                    nil,
+		"10.0.70.8":           nil,
+		"10.0.70.31":          nil, // bob uses it now
+		"10.0.71.200":         nil,
+		"10.0.70.0":           ErrAddressReserved,
+		"10.0.70.1":           ErrAddressReserved,
+		"10.0.70.255":         ErrAddressReserved,
+		"10.0.71.1":           ErrAddressReserved,
+		"10.0.99.1":           ErrAddressOutside,
+		"abc":                 ErrAddressInvalid,
+		"2001:db8::1":         ErrAddressInvalid,
+		"10.0.70.8\nup":       ErrAddressInvalid,
+		"10.0.70.8; rm -rf /": ErrAddressInvalid,
+		"10.0.70.7":           AddressTakenError{"alice"},
+		"10.0.70.30":          AddressTakenError{"carol"},
 	} {
 		if err := s.Check("bob", address, connected); !errors.Is(err, want) {
 			t.Errorf("%q: got %v, want %v", address, err, want)

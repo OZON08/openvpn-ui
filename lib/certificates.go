@@ -6,7 +6,6 @@ import (
 	"net"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -54,14 +53,9 @@ var (
 
 // validateCertInputs checks all user-supplied parameters against allowlist regexes.
 // This prevents command injection even if shell args are used.
-func validateCertInputs(name, staticip, expiredays, email, country, province, city, org, orgunit, tfaname, tfaissuer string) error {
+func validateCertInputs(name, expiredays, email, country, province, city, org, orgunit, tfaname, tfaissuer string) error {
 	if !SafeNameRegex.MatchString(name) {
-		return errors.New("invalid name: only alphanumeric characters, dots, underscores and hyphens allowed")
-	}
-	if staticip != "" {
-		if net.ParseIP(staticip) == nil {
-			return fmt.Errorf("invalid static IP address: %q", staticip)
-		}
+		return errClientName
 	}
 	if expiredays != "" && !safeExpireRegex.MatchString(expiredays) {
 		return errors.New("invalid expire days: must be numeric")
@@ -194,20 +188,15 @@ func trim(s string) string {
 	return strings.Trim(strings.Trim(s, "\r\n"), "\n")
 }
 
-// StaticClientsDir holds a file with the fixed address for each client that has one.
-func StaticClientsDir() string {
-	return filepath.Join(state.GlobalCfg.OVConfigPath, "staticclients")
-}
-
-func CreateCertificate(name string, staticip string, passphrase string, expiredays string, email string, country string, province string, city string, org string, orgunit string, tfaname string, tfaissuer string) error {
+// CreateCertificate also gives the client its address. connected is explained at StaticClients.Check.
+func CreateCertificate(name string, staticip string, connected map[string]string, passphrase string, expiredays string, email string, country string, province string, city string, org string, orgunit string, tfaname string, tfaissuer string) error {
 	logs.Info("Lib: Creating certificate: name=%s, staticip=%s, expiredays=%s", name, staticip, expiredays)
 
-	if err := validateCertInputs(name, staticip, expiredays, email, country, province, city, org, orgunit, tfaname, tfaissuer); err != nil {
+	if err := validateCertInputs(name, expiredays, email, country, province, city, org, orgunit, tfaname, tfaissuer); err != nil {
 		return err
 	}
 
 	path := state.GlobalCfg.OVConfigPath + "/pki/index.txt"
-	haveip := staticip != ""
 	pass := passphrase != ""
 
 	existsError := errors.New("Error! There is already a valid or invalid certificate for the name \"" + name + "\"")
@@ -222,7 +211,11 @@ func CreateCertificate(name string, staticip string, passphrase string, expireda
 	}
 	Dump(certs)
 
-	if !haveip {
+	undo, err := OpenStaticClients().Set(name, staticip, connected)
+	if err != nil {
+		return err
+	}
+	if staticip == "" {
 		staticip = dynamicPool
 	}
 
@@ -238,24 +231,11 @@ func CreateCertificate(name string, staticip string, passphrase string, expireda
 
 	output, err := cmd.CombinedOutput()
 	if err != nil {
+		undo()
 		logs.Debug(string(output))
 		logs.Error(err)
 		return err
 	}
-
-	// Write static IP config directly (replaces the former shell echo/redirect)
-	if haveip {
-		conf, err := os.ReadFile(filepath.Join(state.GlobalCfg.OVConfigPath, "server.conf"))
-		if err != nil {
-			logs.Warn("networks of the server are unknown: %v", err)
-		}
-		configPath := filepath.Join(StaticClientsDir(), filepath.Base(name))
-		// OpenVPN reads this file as nobody. It only holds the address.
-		if err := os.WriteFile(configPath, []byte(AddressConfig(string(conf), staticip)), 0644); err != nil {
-			return fmt.Errorf("failed to write static IP config: %w", err)
-		}
-	}
-
 	return nil
 }
 

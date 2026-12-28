@@ -1,6 +1,7 @@
 package lib
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"net/netip"
@@ -19,7 +20,7 @@ var (
 	ErrAddressInvalid  = errors.New("not an IPv4 address")
 	ErrAddressOutside  = errors.New("the address is in no network of the server")
 	ErrAddressReserved = errors.New("the address belongs to the network or its gateway")
-	errClientName      = errors.New("invalid client name")
+	errClientName      = errors.New("invalid name: only alphanumeric characters, dots, underscores and hyphens allowed")
 )
 
 // AddressTakenError names the client that has the address.
@@ -42,6 +43,19 @@ type StaticClients struct{ conf, dir string }
 func OpenStaticClients() StaticClients {
 	conf, _ := os.ReadFile(filepath.Join(state.GlobalCfg.OVConfigPath, "server.conf"))
 	return StaticClients{conf: string(conf), dir: filepath.Join(state.GlobalCfg.OVConfigPath, "staticclients")}
+}
+
+// ShowIn puts the current addresses into the list of certificates. The index only knows the first one.
+func (s StaticClients) ShowIn(certs []*Cert) {
+	addresses := s.Addresses()
+	for _, cert := range certs {
+		cert.Details.LocalIP = cmp.Or(addresses[cert.Details.Name], dynamicPool)
+	}
+}
+
+// WithoutGateway returns the clients that need another line in their file.
+func (s StaticClients) WithoutGateway() []GatewayFix {
+	return ClientsWithoutGateway(s.conf, s.dir)
 }
 
 // files returns the content of each file by the name of its client.
