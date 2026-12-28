@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"net/http"
+	"os"
 	"path/filepath"
 
 	"github.com/beego/beego/v2/core/logs"
@@ -17,6 +18,7 @@ import (
 
 func main() {
 	configDir := flag.String("config", "conf", "Path to config dir")
+	reset2FA := flag.String("reset-2fa", "", "Remove the second factor of this login and exit")
 	flag.Parse()
 
 	configFile := filepath.Join(*configDir, "app.conf")
@@ -32,6 +34,14 @@ func main() {
 	}
 
 	models.InitDB()
+	if *reset2FA != "" {
+		if err := resetSecondFactor(*reset2FA); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		fmt.Printf("Two-factor authentication of %q is off.\n", *reset2FA)
+		return
+	}
 	models.CreateDefaultUsers()
 	defaultSettings, err := models.CreateDefaultSettings()
 	if err != nil {
@@ -68,4 +78,21 @@ func main() {
 	}
 
 	web.Run()
+}
+
+// resetSecondFactor is the way out if the only administrator lost the phone and the recovery codes.
+func resetSecondFactor(login string) error {
+	user := models.User{Login: login}
+	if err := user.Read("Login"); err != nil {
+		return fmt.Errorf("user %q: %w", login, err)
+	}
+	removed, err := models.RemoveSecondFactor(user.Id)
+	if err != nil {
+		return err
+	}
+	if !removed {
+		return fmt.Errorf("user %q has no two-factor authentication", login)
+	}
+	models.WriteAuditLog(0, "", "2fa.reset", login, "command line", "")
+	return nil
 }

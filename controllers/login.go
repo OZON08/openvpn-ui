@@ -5,10 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"log"
-	"math"
-	"net/http"
 	"os"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -72,28 +69,126 @@ func init() {
 	}
 }
 
+const tooManyLogins = "Too many failed logins. Try again in %d min."
+
 type LoginController struct {
 	BaseController
 }
 
 // loginLimiter is created at the first login, when the configuration is loaded.
 var loginLimiter = sync.OnceValue(func() *lib.LoginLimiter {
+	return newLimiter(web.AppConfig.DefaultInt("LoginMaxFailures", 5))
+})
+
+func newLimiter(failures int) *lib.LoginLimiter {
 	minutes := web.AppConfig.DefaultInt("LoginLockMinutes", 15)
 	if minutes < 1 {
 		minutes = 15
 	}
-	return lib.NewLoginLimiter(web.AppConfig.DefaultInt("LoginMaxFailures", 5), time.Duration(minutes)*time.Minute)
-})
+	return lib.NewLoginLimiter(failures, time.Duration(minutes)*time.Minute)
+}
 
-func (c *LoginController) showLocked(wait time.Duration) {
-	c.Ctx.Output.Header("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
-	c.Ctx.Output.SetStatus(http.StatusTooManyRequests)
+// waitingLogin is a login whose password was correct, but whose second factor is still open.
+type waitingLogin struct {
+	userID  int64
+	until   time.Time
+	message string
+}
+
+const (
+	waitingSession = "waiting"
+	waitingTime    = 10 * time.Minute
+)
+
+// passwordAccepted completes the login, or asks for the second factor first.
+func (c *LoginController) passwordAccepted(user *models.User, message string) {
 	flash := web.NewFlash()
-	flash.Warning(c.T("Too many failed logins. Try again in %d min."), int(math.Ceil(wait.Minutes())))
-	flash.Store(&c.Controller)
-	if err := c.Render(); err != nil { // Beego does not render the page itself if a status is set
-		logs.Error(err)
+	factor, err := models.GetSecondFactor(user.Id)
+	if err != nil {
+		logs.Error("Second factor of %s: %v", user.Login, err)
+		flash.Error("%s", c.T("The login failed. See the log for details."))
+		c.redirectWithFlash(flash, c.LoginPath())
+		return
 	}
+	if factor == nil {
+		c.completeLogin(user, message)
+		return
+	}
+	if err := c.SessionRegenerateID(); err != nil {
+		panic(err)
+	}
+	if err := c.SetSession(waitingSession, waitingLogin{user.Id, time.Now().Add(waitingTime), message}); err != nil {
+		panic(err)
+	}
+	if factor.Method == models.FactorMail {
+		c.sendCode(flash, user.Id, factor.Secret, maskAddress(factor.Secret))
+	}
+	c.redirectWithFlash(flash, c.URLFor("LoginController.Code"))
+}
+
+func (c *LoginController) completeLogin(user *models.User, message string) {
+	flash := web.NewFlash()
+	user.Lastlogintime = time.Now()
+	if err := user.Update("Lastlogintime"); err != nil {
+		logs.Error(err)
+		flash.Error("%s", c.T("The login failed. See the log for details."))
+		c.redirectWithFlash(flash, c.LoginPath())
+		return
+	}
+	loginLimiter().Clear(c.clientAddress(), user.Login)
+	c.SetLogin(user)
+	c.audit("login", "")
+	flash.Success("%s", message)
+	c.redirectWithFlash(flash, c.URLFor("MainController.Get"))
+}
+
+// waiting returns the user who has to enter a code, or nil.
+func (c *LoginController) waiting() (*models.User, *models.SecondFactor, string) {
+	login, ok := c.GetSession(waitingSession).(waitingLogin)
+	if !ok || time.Now().After(login.until) {
+		return nil, nil, ""
+	}
+	user := &models.User{Id: login.userID}
+	if err := user.Read("Id"); err != nil {
+		return nil, nil, ""
+	}
+	factor, err := models.GetSecondFactor(user.Id)
+	if err != nil {
+		logs.Error("Second factor of %s: %v", user.Login, err)
+	}
+	if err != nil || factor == nil {
+		return nil, nil, ""
+	}
+	return user, factor, login.message
+}
+
+// Code asks for the second factor after the password.
+func (c *LoginController) Code() {
+	flash := web.NewFlash()
+	user, factor, message := c.waiting()
+	if user == nil {
+		_ = c.DelSession(waitingSession)
+		flash.Warning("%s", c.T("Please log in again."))
+		c.redirectWithFlash(flash, c.LoginPath())
+		return
+	}
+	c.TplName = "login.html"
+	c.Data["factor"] = factor
+	if !c.Ctx.Input.IsPost() {
+		return
+	}
+	if c.GetString("action") == "send" {
+		if factor.Method == models.FactorMail {
+			c.sendCode(flash, user.Id, factor.Secret, maskAddress(factor.Secret))
+		}
+		c.redirectWithFlash(flash, c.URLFor("LoginController.Code"))
+		return
+	}
+	if !c.checkFactor(user, factor) {
+		return
+	}
+	_ = c.DelSession(waitingSession)
+	c.completeLogin(user, message)
 }
 
 func (c *LoginController) Login() {
@@ -120,7 +215,7 @@ func (c *LoginController) Login() {
 	limiter := loginLimiter()
 	address := c.clientAddress()
 	if wait := limiter.Begin(address, login); wait > 0 {
-		c.showLocked(wait)
+		c.showLocked(tooManyLogins, wait)
 		return
 	}
 	user, err := lib.Authenticate(login, password, authType)
@@ -129,26 +224,15 @@ func (c *LoginController) Login() {
 		if wait := limiter.Remaining(address, login); wait > 0 {
 			logs.Warn("Login locked for %s after too many failures. If this is the address of a reverse proxy, set OPENVPN_UI_TRUSTED_PROXIES.", address)
 			c.audit("login.locked", login[:min(len(login), 64)])
-			c.showLocked(wait)
+			c.showLocked(tooManyLogins, wait)
 			return
 		}
 		flash.Warning("%s", c.T(err.Error()))
 		flash.Store(&c.Controller)
 		return
 	}
-	limiter.Succeed(address, login)
-	user.Lastlogintime = time.Now()
-	err = user.Update("Lastlogintime")
-	if err != nil {
-		flash.Warning("%s", err.Error())
-		flash.Store(&c.Controller)
-		return
-	}
-	flash.Success("%s", c.T("Successfully logged in"))
-
-	c.SetLogin(user)
-	c.audit("login", "")
-	c.redirectWithFlash(flash, c.URLFor("MainController.Get"))
+	limiter.Refund(address, login)
+	c.passwordAccepted(user, c.T("Successfully logged in"))
 }
 
 func (c *LoginController) Logout() {
@@ -274,12 +358,7 @@ func (c *LoginController) GoogleCallback() {
 		return
 	}
 
-	c.SetLogin(user)
-	c.audit("login", "")
-
-	flash := web.NewFlash()
-	flash.Success("%s", c.T("Successfully logged in with Google"))
-	c.redirectWithFlash(flash, c.URLFor("MainController.Get"))
+	c.passwordAccepted(user, c.T("Successfully logged in with Google"))
 }
 
 // isVerifiedEmail reports whether Google confirms that the address belongs to the account.

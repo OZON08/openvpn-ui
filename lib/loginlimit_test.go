@@ -95,6 +95,22 @@ func TestSuccessfulLoginClearsOnlyItsOwnFailures(t *testing.T) {
 	}
 }
 
+// The password was correct, but the second factor is still open.
+func TestRefundKeepsEarlierFailures(t *testing.T) {
+	l, _ := newTestLimiter(5, 15*time.Minute)
+	fail(l, "192.0.2.1", "admin", 4)
+	for range 30 {
+		if wait := l.Begin("192.0.2.1", "admin"); wait != 0 {
+			t.Fatalf("a correct password locks the login for %s", wait)
+		}
+		l.Refund("192.0.2.1", "admin")
+	}
+	fail(l, "192.0.2.1", "admin", 1)
+	if l.Remaining("192.0.2.1", "admin") == 0 {
+		t.Error("a correct password cleared the failures")
+	}
+}
+
 func TestParallelAttemptsCannotExceedTheLimit(t *testing.T) {
 	l, _ := newTestLimiter(5, 15*time.Minute)
 	var allowed atomic.Int32

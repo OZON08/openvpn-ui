@@ -420,3 +420,9 @@ hr { border-color: var(--v097-border-soft) !important; }
   background: var(--v097-accent) !important;
   color: #fff !important;
 }
+
+/* ---------- Two-factor authentication ---------- */
+.qr-code { display: block; max-width: 100%; margin-bottom: 1rem; padding: 12px; background: #fff; border-radius: var(--v097-radius-sm); }
+.two-factor-code { max-width: 320px; }
+.recovery-codes { columns: 2; max-width: 460px; padding-left: 1.2rem; }
+.recovery-code, #totp-key { font-size: 1rem; overflow-wrap: anywhere; }

@@ -18,7 +18,7 @@ OpenVPN server web administration interface — quick to deploy, easy to use.
 - Supports **tunnel** (`dev tun`) and **bridge** (`dev tap`) server configurations
 - Generate, download, renew, revoke, delete and view client certificates
 - Client **passphrase** and **static IP** assignment during certificate generation
-- Two-factor authentication (**2FA/MFA**) support
+- Two-factor authentication (**2FA/MFA**) for VPN connections and for the login to the UI (authenticator app or email)
 - Change EasyRSA vars including certificate and CRL expiration time
 - Maintain EasyRSA PKI infrastructure (init, build-ca, gen-dh, build-crl, gen-ta, revoke)
 - Change OpenVPN Server configuration via web interface

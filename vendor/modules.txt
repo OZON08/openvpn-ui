@@ -473,3 +473,8 @@ gopkg.in/hlandau/passlib.v1/hash/sha2crypt/raw
 # gopkg.in/yaml.v3 v3.0.1
 ## explicit
 gopkg.in/yaml.v3
+# rsc.io/qr v0.2.0
+## explicit
+rsc.io/qr
+rsc.io/qr/coding
+rsc.io/qr/gf256

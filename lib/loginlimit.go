@@ -70,17 +70,34 @@ func (l *LoginLimiter) Begin(address, login string) time.Duration {
 	return 0
 }
 
-// Succeed clears the failures of the login. The address keeps the failures of its other logins.
-func (l *LoginLimiter) Succeed(address, login string) {
+// Refund takes back an attempt that was no failure. Earlier failures still count.
+func (l *LoginLimiter) Refund(address, login string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	for key := range l.keys(address, login) {
 		if attempts := l.attempts[key]; attempts != nil {
-			if attempts.count--; attempts.count == 0 || !key.anyLogin {
+			if attempts.count--; attempts.count == 0 {
 				delete(l.attempts, key)
 			}
 		}
 	}
+}
+
+// Clear forgets the failures of the login. The address keeps the failures of its other logins.
+func (l *LoginLimiter) Clear(address, login string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for key := range l.keys(address, login) {
+		if !key.anyLogin {
+			delete(l.attempts, key)
+		}
+	}
+}
+
+// Succeed ends an attempt that completed the login.
+func (l *LoginLimiter) Succeed(address, login string) {
+	l.Refund(address, login)
+	l.Clear(address, login)
 }
 
 // Remaining returns how long the login stays locked for the address.

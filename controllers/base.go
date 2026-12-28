@@ -59,6 +59,7 @@ func (c *BaseController) Prepare() {
 	grafanaURL := web.AppConfig.DefaultString("GrafanaURL", os.Getenv("OPENVPN_UI_GRAFANA_URL"))
 	c.Data["GrafanaEnabled"] = grafanaURL != ""
 
+	c.enforceSecondFactor()
 	if app, ok := c.AppController.(NestPreparer); ok {
 		app.NestPrepare()
 	}
@@ -93,6 +94,7 @@ func (c *BaseController) SetLogin(user *models.User) {
 	if err := c.SessionRegenerateID(); err != nil {
 		panic(err)
 	}
+	c.forgetSetup() // it may belong to the former user of this browser
 	c.SetSession("userinfo", user.Id)
 	c.IsLogin = true
 	c.Userinfo = user

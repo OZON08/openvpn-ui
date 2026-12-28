@@ -2,6 +2,7 @@ package models
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -11,12 +12,18 @@ import (
 
 func TestMain(m *testing.M) {
 	_ = orm.RegisterDriver("sqlite3", orm.DRSqlite)
-	_ = orm.RegisterDataBase("default", "sqlite3", ":memory:")
-	orm.RegisterModel(new(AuditLog), new(VpnSession))
+	dir, err := os.MkdirTemp("", "models-test") // every connection to :memory: is another database
+	if err != nil {
+		panic(err)
+	}
+	_ = orm.RegisterDataBase("default", "sqlite3", "file:"+filepath.Join(dir, "data.db"))
+	orm.RegisterModel(new(AuditLog), new(VpnSession), new(User), new(UserCertificate), new(SecondFactor), new(RecoveryCode), new(LoginPolicy))
 	if err := orm.RunSyncdb("default", false, false); err != nil {
 		panic(err)
 	}
-	os.Exit(m.Run())
+	code := m.Run()
+	_ = os.RemoveAll(dir)
+	os.Exit(code)
 }
 
 func TestWriteAuditLog(t *testing.T) {

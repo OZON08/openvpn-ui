@@ -22,11 +22,41 @@
 
   <div class="card">
     <div class="card-body login-card-body">
-      <p class="login-box-msg"><small>{{t $.Lang "Sign in to start your session"}}</small></p>
+      <p class="login-box-msg"><small>{{if .factor}}{{t $.Lang "Two-factor authentication"}}{{else}}{{t $.Lang "Sign in to start your session"}}{{end}}</small></p>
 
       {{if .error}}<div class="alert alert-danger" role="alert">{{.error}}</div>{{end}}
       {{template "common/alert.html" .}}
 
+      {{if .factor}}
+      <form action="{{urlfor "LoginController.Code"}}" method="post">
+        {{ .xsrfdata }}
+        <label for="code">{{if eq .factor.Method "app"}}{{t $.Lang "Code from the app"}}{{else}}{{t $.Lang "Code from the email"}}{{end}}</label>
+        <div class="input-group mb-3">
+          <input type="text" class="form-control" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="9" required>
+          <div class="input-group-append"><div class="input-group-text"><span class="fas fa-key" aria-hidden="true"></span></div></div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">
+          <i class="fas fa-sign-in-alt mr-2" aria-hidden="true"></i>{{t $.Lang "Sign In"}}
+        </button>
+      </form>
+      {{if eq .factor.Method "email"}}
+      <form action="{{urlfor "LoginController.Code"}}" method="post" class="mt-2">
+        {{ .xsrfdata }}
+        <button type="submit" name="action" value="send" class="btn btn-default btn-block">{{t $.Lang "Send a new code"}}</button>
+      </form>
+      {{end}}
+      <hr>
+      <details>
+        <summary>{{t $.Lang "Use a recovery code"}}</summary>
+        <form action="{{urlfor "LoginController.Code"}}" method="post" class="mt-2">
+          {{ .xsrfdata }}
+          <label for="recovery">{{t $.Lang "Recovery code"}}</label>
+          <input type="text" class="form-control mb-3" id="recovery" name="recovery" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="30" required>
+          <button type="submit" class="btn btn-default btn-block">{{t $.Lang "Sign in with the recovery code"}}</button>
+        </form>
+      </details>
+      <p class="login-box-msg mt-3"><small><a href="{{urlfor "LoginController.Login"}}">{{t $.Lang "Back to the login"}}</a></small></p>
+      {{else}}
       <form action="{{urlfor "LoginController.Login"}}" method="post">
         <label for="login">{{t $.Lang "Login"}}</label>
         <div class="input-group mb-3">
@@ -48,6 +78,7 @@
         <i class="fab fa-google"></i> &nbsp;{{t $.Lang "Sign in with Google"}}
       </a>
       <p class="login-box-msg mt-3"><small><a href="https://github.com/OZON08/openvpn-ui?tab=readme-ov-file#authentication-with-google-apis-oauth-20" target="_blank">{{t $.Lang "How to sign in"}}</a> {{t $.Lang "with Google"}}</small></p>
+      {{end}}
     </div>
   </div>
   <div class="d-flex justify-content-center">{{template "common/theme-switcher.html" .}}</div>

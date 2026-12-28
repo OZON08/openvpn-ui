@@ -25,7 +25,8 @@ Quick to deploy and easy to use, makes work with small OpenVPN environments a br
 * Supports OpenVPN **tunnel**(`dev tun`) or **bridge**(`dev tap`) server configurations
 * Easy to **generate**, **download**, **renew**, **revoke**, **delete** and **view** client certificates
 * Client can have secret **passphrase** and **static IP** assigned during client certificate generation
-* Two factor authentication (**[2FA/MFA](https://github.com/OZON08/openvpn-ui#two-factor-authentication-2fa)**) support
+* Two factor authentication (**[2FA/MFA](https://github.com/OZON08/openvpn-ui#two-factor-authentication-2fa)**) support for VPN connections
+* [Two-factor authentication for the login to the UI](#two-factor-authentication-for-the-login), with an authenticator app or codes by email, optional or required for all users
 * **Change predefined EasyRSA vars** including certificates and CRL expiration time
 * **Maintain EasyRSA PKI infrastructure** (init, build-ca, gen-dh, build-crl, gen-ta, revoke)
 * Change OpenVPN Server configuration via web interface
@@ -912,6 +913,47 @@ The audit log shows a lock as `login.locked`. To remove all locks, restart the c
 | `TrustedProxies` | `OPENVPN_UI_TRUSTED_PROXIES` | *(empty)* | Addresses or networks of your reverse proxies, separated by commas, such as `172.18.0.5` or `172.18.0.0/16` |
 
 **Behind a reverse proxy** such as nginx, Traefik or Caddy, all attempts come from the address of the proxy. Then somebody else can lock your login. Set `OPENVPN_UI_TRUSTED_PROXIES` to the address of the proxy, and OpenVPN UI uses the address in the header `X-Forwarded-For`, also for the audit log. Only list proxies you run: everyone in this list can choose the address that is used.
+
+### Two-factor authentication for the login
+
+This protects the login to OpenVPN UI. The [2FA of VPN connections](#two-factor-authentication-2fa) is separate, with its own codes.
+
+Each user can switch it on under `Profile > Two-factor authentication` and chooses one method:
+
+- **Authenticator app**, such as Aegis, 2FAS or Google Authenticator. Scan the QR code and enter the code the app shows.
+- **Email**. This needs a mail server, see below. The app is safer, because it does not depend on the mailbox.
+
+<img src="https://github.com/OZON08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-TwoFactor.png" alt="Setup of two-factor authentication with the QR code for the app" width="600" border="1" />
+
+You then get 10 recovery codes. Each one logs you in once without the app or the email. Save them outside your phone, they are shown only once.
+
+From then on, the login asks for a code after the password, also after the login with Google. After 5 wrong codes, the user has to wait 15 minutes, from any address. `OPENVPN_UI_LOGIN_MAX_FAILURES` and `OPENVPN_UI_LOGIN_LOCK_MINUTES` change these values, but `0` does not switch this limit off.
+
+Administrators find two functions under `Profile > Managing Profiles`:
+
+- **Require it for all users**: users without it can only open its setup until they are done, also if they are already logged in. Set it up for your own account first.
+- **Reset**: for a user who lost the phone and the recovery codes. The password alone is enough to log in then.
+
+If the only administrator is locked out, reset the login on the server, here for `admin`:
+
+```shell
+docker exec -u openvpn-ui -w /opt/openvpn-ui openvpn-ui ./openvpn-ui -reset-2fa admin
+```
+
+The audit log shows all these actions as `2fa.*`.
+
+**Backup:** the keys of the apps are encrypted in `data.db`. The key for them is in the file `2fa.key` in the same directory. You need both to restore. If you store them in different places, a stolen copy of the database does not reveal the keys. If `2fa.key` is lost, users log in with a recovery code and set up the app again.
+
+**Mail server for codes by email:**
+
+| `app.conf` key | Environment variable | Default | Purpose |
+| --- | --- | --- | --- |
+| `SmtpHost` | `OPENVPN_UI_SMTP_HOST` | *(empty)* | Name of the mail server. Without it, only the app is offered |
+| `SmtpTLS` | `OPENVPN_UI_SMTP_TLS` | `starttls` | `starttls`, `tls` or `none`. `none` only works without a user, for a mail server in your own network |
+| `SmtpPort` | `OPENVPN_UI_SMTP_PORT` | 587, 465 or 25 | The default depends on `SmtpTLS` |
+| `SmtpUser` | `OPENVPN_UI_SMTP_USER` | *(empty)* | The mail server must support `AUTH PLAIN` |
+| `SmtpPassword` | `OPENVPN_UI_SMTP_PASSWORD` | *(empty)* | Password of this user |
+| `SmtpFrom` | `OPENVPN_UI_SMTP_FROM` | *(empty)* | Address of the sender, required |
 
 ### Authentication with Google APIs (OAuth 2.0)
 Starting from vestion `0.9.5.5` OpenVPN-UI support [OAuth 2.0 authentication with Google APIs](https://developers.google.com/identity/protocols/oauth2).

@@ -86,8 +86,8 @@ class Demo(Stack):
             self.fill()
             self.capture()
             self.set_client_config(FuncMode='1', TFAIssuer='OpenVPN-UI')
-            # The server writes its status each minute, and the UI reads it each minute
-            self.expect('monitor shows the clients', wait(self.monitor_ready, 120))
+            # Saving makes the clients connect again. Then the server writes its status each minute, and the UI reads it each minute
+            self.expect('monitor shows the clients', wait(self.monitor_ready, 180))
             self.capture('1')
             compress()
         finally:
