@@ -1,0 +1,27 @@
+{{ template "layout/base.html" . }}
+
+{{define "head"}}
+<title>{{t $.Lang "Change the static IP"}} – OpenVPN UI</title>
+{{end}}
+
+{{define "body"}}
+{{template "common/alert.html" .}}
+<div class="card">
+  <div class="card-header"><h2 class="card-title">{{t $.Lang "Change the static IP"}}: {{.name}}</h2></div>
+  <div class="card-body">
+    <p>{{t $.Lang "The certificate and the .ovpn file stay as they are. Nothing has to be sent to the client."}}</p>
+    {{if .hasDefault}}<p>{{t $.Lang "There is a file DEFAULT in staticclients. OpenVPN does not use it for clients with a static IP."}}</p>{{end}}
+    <form action="{{urlfor "AddressController.Post" ":key" .name}}" method="post" class="narrow-form">
+      {{ .xsrfdata }}
+      {{template "common/address.html" .}}
+      <div class="form-group form-check">
+        <input type="checkbox" class="form-check-input" id="disconnect" name="disconnect" value="1" aria-describedby="disconnect-help">
+        <label class="form-check-label" for="disconnect">{{t $.Lang "End the current connection now"}}</label>
+        <small class="form-text text-muted" id="disconnect-help">{{t $.Lang "The client connects again after a few seconds and gets the new address. Otherwise it gets it with its next connection."}}</small>
+      </div>
+      <button type="submit" class="btn btn-primary">{{t $.Lang "Save"}}</button>
+      <a href="{{urlfor "CertificatesController.Get"}}" class="btn btn-default">{{t $.Lang "Back"}}</a>
+    </form>
+  </div>
+</div>
+{{end}}

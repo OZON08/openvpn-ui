@@ -73,6 +73,12 @@ func (s StaticClients) files() map[string]string {
 	return files
 }
 
+// HasDefault reports a file that OpenVPN only uses for clients without an own file.
+func (s StaticClients) HasDefault() bool {
+	_, err := os.Stat(filepath.Join(s.dir, "DEFAULT"))
+	return err == nil
+}
+
 // Networks returns the networks of the server for clients. A route can also lead to a network behind a client,
 // which has an iroute in the file of this client.
 func (s StaticClients) Networks() ([]Network, error) {

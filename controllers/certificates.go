@@ -18,7 +18,6 @@ import (
 
 type NewCertParams struct {
 	Name       string `form:"Name" valid:"Required;"`
-	Staticip   string `form:"staticip"`
 	Passphrase string `form:"passphrase"`
 	ExpireDays string `form:"EasyRSACertExpire"`
 	Email      string `form:"EasyRSAReqEmail"`
@@ -161,6 +160,7 @@ func (c *CertificatesController) showCerts() {
 
 	if c.Userinfo.IsAdmin {
 		c.Data["withoutGateway"] = clients.WithoutGateway()
+		c.showAddresses(clients, "")
 	}
 
 	c.Data["certificates"] = &certs
@@ -200,7 +200,11 @@ func (c *CertificatesController) Post() {
 				return
 			}
 			logs.Info("Controller: Creating certificate %s", cParams.Name)
-			if err := lib.CreateCertificate(cParams.Name, strings.TrimSpace(cParams.Staticip), connectedAddresses(), cParams.Passphrase, cParams.ExpireDays, cParams.Email, cParams.Country, cParams.Province, cParams.City, cParams.Org, cParams.OrgUnit, cParams.TFAName, cParams.TFAIssuer); err != nil {
+			address, err := c.chosenAddress()
+			if err == nil {
+				err = lib.CreateCertificate(cParams.Name, address, connectedAddresses(), cParams.Passphrase, cParams.ExpireDays, cParams.Email, cParams.Country, cParams.Province, cParams.City, cParams.Org, cParams.OrgUnit, cParams.TFAName, cParams.TFAIssuer)
+			}
+			if err != nil {
 				logs.Error(err)
 				flash.Error("%s", c.addressError(err))
 				flash.Store(&c.Controller)

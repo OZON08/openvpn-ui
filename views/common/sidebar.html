@@ -81,6 +81,15 @@
           </a>
         </li>
 
+        {{if .Userinfo.IsAdmin}}
+        <li class="nav-item">
+          <a href="{{urlfor "RangesController.Get"}}" class="nav-link {{if compare .RouterPattern "/ranges"}}active{{end}}">
+            <i class="nav-icon fa fa-sitemap"></i>
+            <p>{{t $.Lang "IP ranges"}}</p>
+          </a>
+        </li>
+        {{end}}
+
         <li class="nav-item">
           <a href="{{urlfor "OVClientConfigController.Get"}}" class="nav-link {{if compare .RouterPattern "/ov/clientconfig"}}active{{end}}">
             <i class="nav-icon fa fa-desktop"></i>

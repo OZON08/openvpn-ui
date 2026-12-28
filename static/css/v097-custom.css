@@ -232,9 +232,10 @@ h1,h2,h3,h4,h5,h6 { color: var(--v097-text) !important; font-weight: 600 !import
   border: 0 !important; border-bottom: 1px solid var(--v097-border) !important;
   padding: 10px 14px !important;
 }
-.table tbody td { border-top: 1px solid var(--v097-border-soft) !important; padding: 11px 14px !important; font-size: 13px !important; vertical-align: middle !important; }
+.table tbody td, .table tbody th { border-top: 1px solid var(--v097-border-soft) !important; padding: 11px 14px !important; font-size: 13px !important; vertical-align: middle !important; }
 .table tbody tr:hover { background: rgba(99,102,241,.04) !important; }
-.table-responsive { border-radius: var(--v097-radius-sm); overflow: hidden; }
+/* Positioned, so that the texts for screen readers stay inside the area that scrolls */
+.table-responsive { border-radius: var(--v097-radius-sm); overflow-x: auto; position: relative; }
 
 /* ---------- Badges ---------- */
 .badge {
@@ -424,5 +425,9 @@ hr { border-color: var(--v097-border-soft) !important; }
 /* ---------- Two-factor authentication ---------- */
 .qr-code { display: block; max-width: 100%; margin-bottom: 1rem; padding: 12px; background: #fff; border-radius: var(--v097-radius-sm); }
 .two-factor-code { max-width: 320px; }
+.narrow-form { max-width: 480px; }
+.field-error { margin: .25rem 0 0; color: var(--v097-danger-text); font-size: .875rem; font-weight: 600; }
+.alert .alert-link { color: inherit; text-decoration: underline; }
+[aria-invalid="true"] { border-color: var(--v097-danger-text) !important; }
 .recovery-codes { columns: 2; max-width: 460px; padding-left: 1.2rem; }
 .recovery-code, #totp-key { font-size: 1rem; overflow-wrap: anywhere; }

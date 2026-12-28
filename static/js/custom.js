@@ -100,3 +100,7 @@ function createEditor(textarea) {
   }, true);
 }
 document.querySelectorAll("textarea[data-editor-height]").forEach(createEditor);
+
+// Typing another address also chooses it in the list, and choosing from the list clears it
+$('#otherip').on('input', function () { if (this.value) { $('#staticip').val('other'); } });
+$('#staticip').on('change', function () { if (this.value !== 'other') { $('#otherip').val(''); } });
