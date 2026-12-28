@@ -12,7 +12,7 @@ You need Linux with Docker, Python 3, Node.js and a checkout of
 ```bash
 cd docs/screenshots
 npm install                         # also runs `playwright install chromium`
-UI_IMAGE=ozon08/openvpn-ui:0.9 SERVER_IMAGE=ozon08/openvpn-server:latest \
+UI_IMAGE=ozon08/openvpn-ui:0.10 SERVER_IMAGE=ozon08/openvpn-server:latest \
   python3 demo.py /tmp/openvpn-demo ../../../openvpn-server
 ```
 

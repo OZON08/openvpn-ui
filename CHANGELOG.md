@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-28
+
+### Upgrade notes
+
+- **Change the image tag from `ozon08/openvpn-ui:0.9` to `ozon08/openvpn-ui:0.10`.** The tag `0.9` stays on 0.9.11 and gets no more security fixes.
+- From 0.9.11, nothing else changes. `openvpn-server` stays at v0.6.5, and two-factor authentication is off until a user sets it up.
+- You can go back to 0.9.11 with the same database. It ignores two-factor authentication, so the password alone is enough there.
+- From an earlier version, follow the upgrade notes of 0.9.11 and 0.9.8 below.
+
 ### Added
 
 - **Two-factor authentication for the login to the UI** — each user can switch it on, with an authenticator app or codes by email, and gets recovery codes. Administrators can require it for all users and reset it. Codes by email need a mail server in the new settings `OPENVPN_UI_SMTP_*`. Back up the new file `2fa.key` together with `data.db`. See the [README](README.md#two-factor-authentication-for-the-login).
