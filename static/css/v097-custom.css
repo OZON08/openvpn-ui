@@ -88,6 +88,8 @@ h1,h2,h3,h4,h5,h6 { color: var(--v097-text) !important; font-weight: 600 !import
   font-weight: 500 !important;
 }
 .main-sidebar .brand-link b { color: var(--v097-accent) !important; font-weight: 700 !important; }
+/* The logo is black. Its shadow would turn white with it */
+body.dark-mode .brand-image { filter: invert(1); box-shadow: none !important; }
 .sidebar { padding: 12px 10px !important; }
 .nav-sidebar .nav-link {
   color: var(--v097-text-soft) !important;
