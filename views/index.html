@@ -6,6 +6,13 @@
 
 {{define "body"}}
 
+{{with .crl}}
+<div class="alert {{if .Expired}}alert-danger{{else}}alert-warning{{end}}" role="alert">
+  {{if .Expired}}{{t $.Lang "The certificate revocation list has expired, so the server refuses every client. Its last day was"}}{{else}}{{t $.Lang "The certificate revocation list ends on"}}{{end}} {{$.crlEnd}}.
+  {{if not .Expired}}{{t $.Lang "After that, the server refuses every client."}}{{end}}
+  {{t $.Lang "OpenVPN UI could not renew it, see its log."}}
+</div>
+{{end}}
 {{ if .Userinfo.IsAdmin }}
 <div class="row">
   <div class="col-lg-3 col-6">

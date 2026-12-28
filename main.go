@@ -62,6 +62,8 @@ func main() {
 		logs.Warn("The access rights of the IP ranges are not handed over to the server: %v", err)
 	}
 
+	go lib.KeepCRL()
+
 	// Browsers leave the session cookie out of forged cross-site POST requests.
 	web.BConfig.WebConfig.Session.SessionCookieSameSite = http.SameSiteLaxMode
 

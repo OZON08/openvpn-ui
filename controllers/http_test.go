@@ -1,7 +1,13 @@
 package controllers_test
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/pem"
 	"html"
+	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -11,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/beego/beego/v2/client/orm"
 	"github.com/beego/beego/v2/server/web"
@@ -416,6 +423,46 @@ func TestLoginErrorIsTranslated(t *testing.T) {
 		w := b.do(http.MethodPost, "/login", url.Values{"login": {"nobody"}, "password": {"wrong"}})
 		if !strings.Contains(w.Body.String(), want) {
 			t.Errorf("%s: the page does not show %q", lang, want)
+		}
+	}
+}
+
+func TestStartPageWarnsAboutTheCRL(t *testing.T) {
+	serverFiles(t, nil)
+	path := filepath.Join(state.GlobalCfg.OVConfigPath, "pki", "crl.pem")
+	must(os.MkdirAll(filepath.Dir(path), 0o755))
+	former, readErr := os.ReadFile(path)
+	t.Cleanup(func() {
+		if readErr != nil {
+			_ = os.Remove(path)
+		} else {
+			must(os.WriteFile(path, former, 0o644))
+		}
+	})
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	must(err)
+	ca := &x509.Certificate{KeyUsage: x509.KeyUsageCRLSign, SubjectKeyId: []byte{1}}
+	issue := func(left int) {
+		der, err := x509.CreateRevocationList(rand.Reader, &x509.RevocationList{Number: big.NewInt(1),
+			ThisUpdate: time.Now().AddDate(0, 0, left-180), NextUpdate: time.Now().AddDate(0, 0, left)}, ca, key)
+		must(err)
+		must(os.WriteFile(path, pem.EncodeToMemory(&pem.Block{Type: "X509 CRL", Bytes: der}), 0o644))
+	}
+	addUser(t, "crl-admin", true)
+	addUser(t, "crl-user", false)
+	admin, user := loginAs(t, "crl-admin"), loginAs(t, "crl-user")
+	const soon, expired = "The certificate revocation list ends on", "The certificate revocation list has expired"
+	for left, want := range map[int]string{120: "", 40: soon, -1: expired} {
+		issue(left)
+		page := admin.page("/")
+		if strings.Contains(page, soon) != (want == soon) || strings.Contains(page, expired) != (want == expired) {
+			t.Errorf("%d days left: wrong warning", left)
+		}
+		if want != "" && !strings.Contains(page, time.Now().AddDate(0, 0, left).UTC().Format("2006-01-02")) {
+			t.Errorf("%d days left: no date", left)
+		}
+		if strings.Contains(user.page("/"), "revocation list") {
+			t.Error("users without rights see the warning")
 		}
 	}
 }

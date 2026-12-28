@@ -229,11 +229,10 @@ func CreateCertificate(name string, staticip string, connected map[string]string
 	cmd.Dir = state.GlobalCfg.OVConfigPath
 	cmd.Env = buildCertEnv(name, tfaname, tfaissuer, expiredays, email, country, province, city, org, orgunit)
 
-	output, err := cmd.CombinedOutput()
-	if err != nil {
+	pkiMu.Lock()
+	defer pkiMu.Unlock()
+	if err := runPKI(cmd); err != nil {
 		undo()
-		logs.Debug(string(output))
-		logs.Error(err)
 		return err
 	}
 	return nil
@@ -253,13 +252,10 @@ func RevokeCertificate(name string, serial string, tfaname string) error {
 		"KEY_NAME="+name,
 		"TFA_NAME="+tfaname,
 	)
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		logs.Debug(string(output))
-		logs.Error(err)
-		return err
-	}
-	return nil
+	pkiMu.Lock()
+	defer pkiMu.Unlock()
+	keepRevocations()
+	return runPKI(cmd)
 }
 
 func BurnCertificate(CN string, serial string, tfaname string) error {
@@ -277,13 +273,9 @@ func BurnCertificate(CN string, serial string, tfaname string) error {
 	cmd.Env = buildOpenVPNEnv(
 		"TFA_NAME="+tfaname,
 	)
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		logs.Debug(string(output))
-		logs.Error(err)
-		return err
-	}
-	return nil
+	pkiMu.Lock()
+	defer pkiMu.Unlock()
+	return runPKI(cmd)
 }
 
 func RenewCertificate(name string, localip string, serial string, tfaname string) error {
@@ -307,11 +299,7 @@ func RenewCertificate(name string, localip string, serial string, tfaname string
 		"KEY_NAME="+name,
 		"TFA_NAME="+tfaname,
 	)
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		logs.Debug(string(output))
-		logs.Error(err)
-		return err
-	}
-	return nil
+	pkiMu.Lock()
+	defer pkiMu.Unlock()
+	return runPKI(cmd)
 }
