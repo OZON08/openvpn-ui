@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Logo in the dark theme** — the logo in the menu was black on a dark background and is now white.
+
 ## [0.11.0] - 2026-12-28
 
 ### Upgrade notes

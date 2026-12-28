@@ -95,3 +95,14 @@ func TestViewsUseTheColorsOfTheTheme(t *testing.T) {
 		}
 	}
 }
+
+// The logo is a black picture without a background, so it has to turn white on the dark sidebar.
+func TestLogoIsVisibleInTheDarkTheme(t *testing.T) {
+	raw, err := os.ReadFile("../static/css/v097-custom.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !regexp.MustCompile(`body\.dark-mode \.brand-image \{[^}]*filter: invert\(1\)`).Match(raw) {
+		t.Error("the logo stays black in the dark theme")
+	}
+}
