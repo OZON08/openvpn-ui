@@ -1,6 +1,6 @@
 # IP Ranges for Clients Design
 
-Status: draft, waiting for approval
+Status: approved on 2026-12-28, plan in [2026-12-28-ip-ranges.md](../plans/2026-12-28-ip-ranges.md)
 
 ## Intent
 
@@ -85,7 +85,8 @@ The file in `staticclients` is the only truth. The list of certificates shows th
 - **Create:** one list with "Dynamic", the free addresses grouped by range, and "Other address". Another address must lie
   in a network of the server and be free. Without ranges the form works as today, plus these checks.
 - **Change:** a button at the certificate opens a page with the same list. The new address applies to the next
-  connection. A checkbox, off by default, ends the current session with `client-kill`.
+  connection. A checkbox, off by default, ends the current session with `client-kill`. The existing
+  management client already returns the client number for it.
 - Only the lines `ifconfig-push` and our `route-gateway` are replaced. All other lines, such as `iroute`, stay.
 - "Dynamic" removes these lines, and the file if nothing is left.
 - An address is taken while any file names it. Checking and writing happen under one lock.
@@ -98,10 +99,9 @@ The file in `staticclients` is the only truth. The list of certificates shows th
 |---|---|
 | `lib/network.go` | reads networks, gateway and pool from the text of `server.conf` |
 | `lib/staticclient.go` | reads and writes the file of a client, lists taken addresses |
-| `models/iprange.go` | table `ip_range`, checks and free addresses of a range |
+| `models/iprange.go`, `lib/iprange.go` | table `ip_range`, checks and free addresses of a range |
 | `controllers/ranges.go`, `views/ranges.html` | page "IP ranges" in the menu, for administrators |
-| `controllers/certificates.go`, `views/address.html` | list when creating, page to change the address |
-| `openvpn-server-config` | `client-kill` for the management interface |
+| `controllers/certificates.go`, `controllers/address.go`, `views/address.html` | list when creating, page to change the address |
 
 Everything needs an administrator and the form token. The audit log gets `range.save`, `range.delete` and
 `cert.address`. The page is in English and German, works in light and dark, without JavaScript, with labels and errors
