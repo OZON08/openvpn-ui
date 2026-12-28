@@ -115,11 +115,15 @@ func (c *StatusClient) connectionKey() string {
 	return c.CommonName + "\x00" + FormatAddr(c.RealIP, c.RealPort)
 }
 
-// setVirtualIP keeps the first address of a connection, since iroutes follow it.
+// setVirtualIP keeps the address of the client, preferably IPv4. The table lists it in random order with
+// the networks behind the client (192.168.1.0/24) and the devices found there (192.168.1.20C).
 func setVirtualIP(clients map[string]*StatusClient, virtualIP, commonName, realAddress string) {
+	if strings.Contains(virtualIP, "/") || strings.HasSuffix(virtualIP, "C") {
+		return
+	}
 	host, port := splitHostPort(realAddress)
 	key := (&StatusClient{CommonName: commonName, RealIP: host, RealPort: port}).connectionKey()
-	if c, ok := clients[key]; ok && c.VirtualIP == "" {
+	if c, ok := clients[key]; ok && (c.VirtualIP == "" || net.ParseIP(c.VirtualIP).To4() == nil && net.ParseIP(virtualIP).To4() != nil) {
 		c.VirtualIP = virtualIP
 	}
 }
@@ -199,6 +203,7 @@ func parseConnectedSince(s string) time.Time {
 		return time.Time{}
 	}
 	layouts := []string{
+		time.DateTime,                   // "2006-01-02 15:04:05", as OpenVPN 2.7 writes it
 		time.ANSIC,                      // "Mon Jan _2 15:04:05 2006"
 		"Mon Jan  2 15:04:05 2006",       // double-space variant
 		"Mon Jan 2 15:04:05 2006",
