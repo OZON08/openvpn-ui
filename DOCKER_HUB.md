@@ -29,6 +29,7 @@ OpenVPN server web administration interface — quick to deploy, easy to use.
 - Admin credentials passed via environment variables
 - Google OAuth 2.0 login support
 - Alpine Linux base, Go 1.27.5, Beego 2.3.10, EasyRSA 3.x, OpenSSL 3.x
+- **v0.10.0**: Two-factor authentication for the login to the UI — authenticator app or codes by email, recovery codes, optional or required for all users. **Change the image tag from `0.9` to `0.10`, the tag `0.9` gets no more updates.** Back up the new file `2fa.key` together with `data.db`.
 - **v0.9.11**: Security release — a login is locked for 15 minutes after 5 failures, and addresses in the audit log cannot be forged. **Behind a reverse proxy, set `OPENVPN_UI_TRUSTED_PROXIES` to its address.** From v0.9.10, only the image changes.
 - **v0.9.10**: Bugfix release — the editor works on the pages "Logs" and "EasyRSA vars", follows the dark theme and can be used with the keyboard. New: the start page shows the version of the `openvpn-server` image, which needs v0.6.5. From v0.9.9, only the image changes.
 - **v0.9.9**: Bugfix release — readable contrast and light and dark on all pages including the login, labels for screen readers, and a monitor that shows clients with status version 3 and IPv6-only clients. From v0.9.8, only the image changes.
@@ -94,7 +95,7 @@ services:
 
   openvpn-ui:
     container_name: openvpn-ui
-    image: ozon08/openvpn-ui:0.9
+    image: ozon08/openvpn-ui:0.10
     environment:
       - OPENVPN_ADMIN_USERNAME=admin
       - OPENVPN_ADMIN_PASSWORD=changeme
@@ -137,7 +138,7 @@ docker run \
   -e OPENVPN_ADMIN_USERNAME='admin' \
   -e OPENVPN_ADMIN_PASSWORD='changeme' \
   -p 8080:8080/tcp \
-  ozon08/openvpn-ui:0.9
+  ozon08/openvpn-ui:0.10
 ```
 
 ## Environment Variables
@@ -165,7 +166,7 @@ After the first start:
 ## Upgrade
 
 ```shell
-docker pull ozon08/openvpn-ui:0.9
+docker pull ozon08/openvpn-ui:0.10
 docker rm openvpn-ui --force
 docker compose up -d
 ```

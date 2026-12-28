@@ -2,7 +2,7 @@ swagger: "2.0"
 info:
   title: OpenVPN API
   description: REST API allows you to control and monitor your OpenVPN server
-  version: 0.9.11
+  version: 0.10.0
   contact:
     url: https://github.com/OZON08/openvpn-ui
 basePath: /api/v1
