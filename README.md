@@ -699,6 +699,14 @@ However you can be desired to share internet over VPN with specific, Guest Clien
 To assign desired subnet policy to the specific client, you have to define static IP address for the client during its profile/Certificate creation.
 To do that, just enter `"Static IP (optional)"` field in `"Certificates"` page and press `"Create"` button.
 
+A client outside the `server` network also needs a gateway in its own network. Without it, the client connects, but its traffic does not use the VPN. OpenVPN UI writes both lines for new certificates and lists existing clients without a gateway on the `"Certificates"` page. A file written by hand looks like this:
+
+```shell
+# staticclients/<name>
+ifconfig-push 10.0.71.2 255.255.255.0
+push "route-gateway 10.0.71.1"
+```
+
 > Keep in mind, by default, all the clients have full access, so you don't need to specifically configure static IP for your own devices, your home devices always will land to **"Trusted"** subnet by default. 
 
 ### Firewall rules

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Clients in the guest network use the VPN** — with a static IP outside the network of the server, such as `10.0.71.33`, a client connected but could not set its routes, so its traffic went past the VPN. New certificates get the missing `route-gateway` line. The page "Certificates" lists existing clients without it and the line to add. The certificates stay as they are.
 - **One session for each connection in the monitor** — with the default configuration of the server, the monitor started a new session every minute, showed a wrong "Connected Since" and filled the history. The surplus entries disappear with the retention time.
 - **Monitor shows the VPN address of clients with a network behind them** — with an `iroute`, it could show the local network, such as `192.168.178.0/24`, instead of the virtual IP. Active sessions are corrected after the update, closed ones keep the old value.
 

@@ -156,6 +156,11 @@ func (c *CertificatesController) showCerts() {
 		certs = filtered
 	}
 
+	if c.Userinfo.IsAdmin {
+		conf, _ := os.ReadFile(filepath.Join(state.GlobalCfg.OVConfigPath, "server.conf"))
+		c.Data["withoutGateway"] = lib.ClientsWithoutGateway(string(conf), lib.StaticClientsDir())
+	}
+
 	c.Data["certificates"] = &certs
 	c.Data["IsAdmin"] = c.Userinfo.IsAdmin
 	cfg := models.EasyRSAConfig{Profile: "default"}

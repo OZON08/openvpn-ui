@@ -6,6 +6,16 @@
 
 {{define "body"}}
 
+{{if .withoutGateway}}
+<div class="alert alert-warning" role="alert">
+  <p>{{t $.Lang "The traffic of these clients may not use the VPN, because they cannot reach the gateway from their static IP. Add the line to the file of the client. It applies from the next connection on."}}</p>
+  <ul class="mb-0">
+    {{range .withoutGateway}}<li><code class="text-reset">staticclients/{{.Name}}</code>: <code class="text-reset">{{.Line}}</code></li>
+    {{end}}
+  </ul>
+</div>
+{{end}}
+
 <div class="row">
   <div class="col-md-12">
     <div class="card card-default">

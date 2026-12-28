@@ -300,6 +300,7 @@
 "The former recovery codes no longer work.": "Die bisherigen Wiederherstellungscodes funktionieren nicht mehr.",
 "The last code was sent less than a minute ago. Please look into your mailbox.": "Der letzte Code wurde vor weniger als einer Minute gesendet. Bitte sehen Sie in Ihr Postfach.",
 "The login failed. See the log for details.": "Die Anmeldung ist fehlgeschlagen. Einzelheiten stehen im Log.",
+"The traffic of these clients may not use the VPN, because they cannot reach the gateway from their static IP. Add the line to the file of the client. It applies from the next connection on.": "Der Datenverkehr dieser Clients läuft möglicherweise nicht über das VPN, weil sie mit ihrer statischen IP das Gateway nicht erreichen. Ergänzen Sie die Zeile in der Datei des Clients. Sie gilt ab der nächsten Verbindung.",
 "Too many emails. Try again in %d min.": "Zu viele E-Mails. Versuchen Sie es in %d min erneut.",
 "Too many wrong codes. Try again in %d min.": "Zu viele falsche Codes. Versuchen Sie es in %d min erneut.",
 "Two-factor authentication is off.": "Die Zwei-Faktor-Anmeldung ist aus.",
