@@ -456,6 +456,25 @@ class Stack:
         body = self.admin.open('/certificates/revoke/bob2/FFFF/bob2', {})
         self.check('failed revocation is reported', b'alert-danger' in body, alerts(body))
 
+    def check_expired_crl(self):
+        """bob is revoked and removed. Earlier versions also deleted his lines from index.txt."""
+        docker('exec', UI, 'sh', '-c', r"""set -e; cd /etc/openvpn/pki; c=$(mktemp); n=$(mktemp)
+            printf '[ca]\ndefault_ca=o\n[o]\ndatabase=index.txt\ncertificate=ca.crt\n' > $c
+            printf 'private_key=private/ca.key\ndefault_md=sha256\ncrl_extensions=e\n[e]\nauthorityKeyIdentifier=keyid\n' >> $c
+            openssl ca -config $c -gencrl -crl_lastupdate 20250101000000Z -crl_nextupdate 20250630000000Z -out $n
+            cat $n > crl.pem; sed -i '/CN=bob\//d' index.txt""", check=True)
+        profiles = [self.profile('alice'), self.work / 'profiles/bob.ovpn']  # bob can no longer be downloaded
+        connected, log = self.connects(profiles[0])
+        self.check('an expired revocation list blocks every client', not connected, log)
+        self.check('start page warns about it', b'revocation list has expired' in self.admin.open('/'))
+        docker('restart', UI, check=True)
+        self.check('UI is back', wait(self.ui_ready, 40), logs(UI, '--tail', '15'))
+        self.admin = Browser('admin')
+        self.check('UI renews the list', wait(lambda: b'revocation list' not in self.admin.open('/'), 10), logs(UI, '--tail', '8'))
+        self.check('client connects again', *self.connects(profiles[0]))
+        connected, log = self.connects(profiles[1])
+        self.check('revoked client stays revoked', not connected, log)
+
     def check_server_config(self):
         body = self.admin.open('/ov/config', Forms(self.admin.open('/ov/config')).having('Port'))
         self.check('save server config', b'alert-success' in body, alerts(body))
@@ -479,6 +498,7 @@ class Stack:
             self.check_second_factor()
             self.check_access()
             self.check_revocation()
+            self.check_expired_crl()
             self.check_guest_network()
             self.check_addresses()
             self.check_rights()

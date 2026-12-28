@@ -8,7 +8,6 @@ import (
 
 	mi "github.com/OZON08/openvpn-server-config/server/mi"
 
-	"github.com/beego/beego/v2/core/logs"
 	"github.com/OZON08/openvpn-ui/state"
 )
 
@@ -25,10 +24,9 @@ func DeletePKI(name string) error {
 	cmd := exec.Command("/bin/bash", "/opt/scripts/remove.sh", name)
 	cmd.Dir = state.GlobalCfg.OVConfigPath
 	cmd.Env = buildOpenVPNEnv()
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		logs.Debug(string(output))
-		logs.Error(err)
+	pkiMu.Lock()
+	defer pkiMu.Unlock()
+	if err := runPKI(cmd); err != nil {
 		return err
 	}
 	if name == "remove_ovpn_db" {
@@ -45,13 +43,14 @@ func InitPKI(name string) error {
 	cmd := exec.Command("/bin/bash", "/opt/scripts/generate_ca_and_server_certs.sh", name)
 	cmd.Dir = state.GlobalCfg.OVConfigPath
 	cmd.Env = buildOpenVPNEnv()
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		logs.Debug(string(output))
-		logs.Error(err)
-		return err
+	pkiMu.Lock()
+	defer pkiMu.Unlock()
+	if name == "gen_crl" {
+		if err := keepRevocations(); err != nil {
+			return err
+		}
 	}
-	return nil
+	return runPKI(cmd)
 }
 
 // RestartContainer stops the process of a container, which its restart policy then

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-28
+
+### Upgrade notes
+
+- The tag `ozon08/openvpn-ui:0.12` gets this version, nothing else changes.
+- **If all clients are refused with `CRL has expired` in the log of the server, this update solves it.** The first start of the UI renews the list, nobody needs a new certificate.
+
+### Fixed
+
+- **The certificate revocation list no longer runs out** — it is valid for 180 days by default, and after that OpenVPN refuses every client. It was only renewed when somebody revoked a certificate or did it on the page "Maintenance". OpenVPN UI now renews it after half of its time, and warns administrators on the start page if that fails.
+- **Earlier revocations stay in force** — old versions deleted the entries of removed certificates. The next list left them out, so such a certificate was valid again. OpenVPN UI now restores the entries that are still on the current list.
+
 ## [0.12.0] - 2026-12-28
 
 ### Upgrade notes

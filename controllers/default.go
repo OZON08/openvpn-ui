@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/beego/beego/v2/core/logs"
 	mi "github.com/OZON08/openvpn-server-config/server/mi"
@@ -45,6 +46,9 @@ func (c *MainController) Get() {
 		c.Data["ovversion"] = version.OpenVPN
 	}
 	lib.Dump(version)
+	if crl, err := lib.ReadCRL(); err == nil && c.Userinfo.IsAdmin && crl.EndsSoon() {
+		c.Data["crl"], c.Data["crlEnd"] = crl, crl.Expires.UTC().Format(time.DateOnly)
+	}
 	c.Data["serverversion"] = lib.ServerVersion(state.GlobalCfg.OVConfigPath)
 
 	pid, err := client.GetPid()

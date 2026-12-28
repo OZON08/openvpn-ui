@@ -397,8 +397,8 @@ unset OPENVPN_ADMIN_PASSWORD
 |---|---|---|
 | `0.12` | every 0.12 release and security fix | servers, recommended |
 | `0.11`, `0.10`, `0.9` | nothing anymore, they stay on 0.11.0, 0.10.1 and 0.9.11 | please change to `0.12` |
-| `0.12.0` | rebuilds with updated Alpine packages, but only while it is the newest version | staying on one version. It gets no fixes after the next release, and never fixes in Go code, they are released as `0.12.0.1` |
-| `0.12.0-` and a date | nothing, it is fixed. Exists from the first rebuild of a version on | going back to an earlier image |
+| `0.12.1` | rebuilds with updated Alpine packages, but only while it is the newest version | staying on one version. It gets no fixes after the next release, and never fixes in Go code, they are released as `0.12.1.1` |
+| `0.12.1-` and a date | nothing, it is fixed. Exists from the first rebuild of a version on | going back to an earlier image |
 | `latest` | every release and security fix | trying it out |
 | `dev` | every change on `main`, amd64 only | testing |
 
@@ -678,6 +678,12 @@ set_var EASYRSA_CERT_RENEW   30
 set_var EASYRSA_CRL_DAYS     180
 ```
 In the process of installation these vars will be copied to container volume `/etc/openvpn/pki/vars` and used during all EasyRSA operations.
+
+`EASYRSA_CRL_DAYS` is how long the certificate revocation list is valid. **After that, OpenVPN refuses every client.** OpenVPN UI renews the list after half of this time and warns administrators on the start page if that fails. The container of OpenVPN UI has to run for that. This command shows the last day:
+
+```shell
+docker exec openvpn openssl crl -in /etc/openvpn/pki/crl.pem -noout -nextupdate
+```
 
 ### Network configuration
 

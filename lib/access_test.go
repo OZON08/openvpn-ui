@@ -149,7 +149,7 @@ func TestWaitForAccess(t *testing.T) {
 		t.Error("does not wait for the server")
 	}
 	time.AfterFunc(100*time.Millisecond, func() {
-		_ = os.WriteFile(filepath.Join(files.dir, "run", "access.state"), []byte(stateOf(accessText)), 0o644)
+		_ = replaceFile(filepath.Join(files.dir, "run", "access.state"), stateOf(accessText), serverReads) // at once, as the server does
 	})
 	if start := time.Now(); !files.Wait(accessRanges(), 5*time.Second) || time.Since(start) > 2*time.Second {
 		t.Error("does not notice the confirmation")
