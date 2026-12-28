@@ -26,3 +26,5 @@ __pycache__/
 # Development environment
 dev/data/
 dev/.env
+/openvpn-signer
+/build/openvpn-signer

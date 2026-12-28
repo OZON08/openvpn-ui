@@ -14,7 +14,8 @@ RUN apk upgrade --no-cache \
       su-exec \
    && rm -rf /var/cache/apk/* && chmod 755 /usr/share/easy-rsa/* \
    && addgroup -g 61195 openvpn-ui \
-   && adduser -D -u 61195 -G openvpn-ui openvpn-ui
+   && adduser -D -u 61195 -G openvpn-ui openvpn-ui \
+   && adduser -D -H -s /sbin/nologin -u 61196 -G openvpn-ui openvpn-signer
 
 ADD assets/start.sh /opt/start.sh
 ADD assets/generate_ca_and_server_certs.sh /opt/scripts/generate_ca_and_server_certs.sh
@@ -25,6 +26,7 @@ ADD assets/remove.sh /opt/scripts/remove.sh
 ADD assets/renew.sh /opt/scripts/renew.sh
 ADD openvpn-ui.tar.gz /opt/openvpn-ui/
 ADD qrencode /opt/scripts/qrencode
+ADD openvpn-signer /usr/local/bin/openvpn-signer
 RUN rm -f /opt/openvpn-ui/data.db
 ADD assets/app.conf /opt/openvpn-ui/conf/app.conf
 ADD assets/easyrsa-tools.lib /usr/share/easy-rsa/easyrsa-tools.lib

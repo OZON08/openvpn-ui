@@ -34,7 +34,7 @@ browser -> openvpn-ui ---- Unix socket ----> openvpn-signer
            openvpn
 ```
 
-- **Same image as the UI**, started with the command `signer`. So there is one build, one SBOM and one nightly rebuild. The server image does not change.
+- **Same image as the UI**, started with the program `openvpn-signer`. It is separate from the UI, so that only the standard library of Go runs beside the key. So there is one build, one SBOM and one nightly rebuild. The server image does not change.
 - **Container:** `network_mode: none`, read-only root file system, `cap_drop: ALL`, `no-new-privileges`, an own user. It mounts only `./ca` and the directory of the socket, not `./pki`.
 - **Written in Go with the standard library** (`crypto/x509`, `net/http`). No shell, no `openssl`, no new dependency.
 - In the UI, an interface `Authority` has two implementations: `EasyRSAAuthority` (the scripts of today) and `SignerAuthority`. The UI uses the signer if its socket is configured.
@@ -58,14 +58,14 @@ Rules for `/sign`, which the UI cannot change:
 - At most `SIGNER_MAX_DAYS` (825) and `SIGNER_MAX_PER_DAY` (50). Both are settings of the signer container.
 - Each request is in the ledger and in the log of the signer, also a refused one. The UI cannot write there.
 
-The certificate of the server is not signed over the socket. The administrator does it on the host: `docker exec openvpn-signer openvpn-ui signer sign-server`.
+The certificate of the server is not signed over the socket. The administrator does it on the host: `docker exec -i openvpn-signer openvpn-signer sign-server`. The command uses a second socket in `./ca`, which the UI cannot see, so that only one process writes the ledger.
 
 ## Taking over the key
 
 One command, run by the administrator. It deletes nothing:
 
 ```shell
-docker compose run --rm -v ./pki:/import:ro openvpn-signer signer import /import
+docker compose run --rm -v ./pki:/import:ro openvpn-signer import /import
 ```
 
 1. It checks that `ca.key` belongs to `ca.crt`.

@@ -116,6 +116,7 @@ func (a *Authority) remember(entry Entry) error {
 		a.known[entry.Serial] = true
 	case ActionServer:
 		a.servers = append(a.servers, entry.Name)
+		a.known[entry.Serial] = true
 	case ActionRevoke:
 		serial, err := ParseSerial(entry.Serial)
 		if err != nil {
@@ -183,6 +184,17 @@ func (a *Authority) Sign(csrPEM []byte, days int) ([]byte, error) {
 	return a.issue(csr, name, days, x509.ExtKeyUsageClientAuth, x509.KeyUsageDigitalSignature)
 }
 
+// SignServer issues a certificate for a server. Only the administrator can reach it.
+func (a *Authority) SignServer(csrPEM []byte) ([]byte, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	csr, name, reason := checkRequest(csrPEM)
+	if reason != "" {
+		return nil, fmt.Errorf("%w: %s", ErrRefused, reason)
+	}
+	return a.issue(csr, name, a.limits.MaxDays, x509.ExtKeyUsageServerAuth, x509.KeyUsageDigitalSignature|x509.KeyUsageKeyEncipherment)
+}
+
 func (a *Authority) isServer(name string) bool {
 	return slices.ContainsFunc(a.servers, func(server string) bool { return strings.EqualFold(server, name) })
 }
@@ -214,7 +226,11 @@ func (a *Authority) issue(csr *x509.CertificateRequest, name string, days int, p
 	if err != nil {
 		return nil, err
 	}
-	if err := a.record(Entry{Action: ActionSign, Serial: FormatSerial(cert.SerialNumber), Name: name, Expires: &cert.NotAfter}); err != nil {
+	action := ActionSign
+	if purpose == x509.ExtKeyUsageServerAuth {
+		action = ActionServer
+	}
+	if err := a.record(Entry{Action: action, Serial: FormatSerial(cert.SerialNumber), Name: name, Expires: &cert.NotAfter}); err != nil {
 		return nil, err
 	}
 	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), nil
