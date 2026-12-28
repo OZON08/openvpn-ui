@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-28
+
+### Upgrade notes
+
+- **Change the image tag from `ozon08/openvpn-ui:0.10` to `ozon08/openvpn-ui:0.11`.** The tag `0.10` stays on 0.10.1 and gets no more security fixes.
+- From 0.10.1, nothing else changes. `openvpn-server` stays at v0.6.5. Certificates, `.ovpn` files and static IPs stay as they are.
+- Optional: set `TRUST_SUB` and `GUEST_SUB` in the container of the UI to the values of the server, and the page "IP ranges" names the access rights.
+- You can go back to 0.10.1 with the same database. Clients keep a changed static IP, but the list of certificates in 0.10.1 shows their first one.
+- From an earlier version, follow the upgrade notes of 0.10.1 and 0.10.0 below.
+
 ### Added
 
 - **IP ranges** — administrators divide the networks of the server into named ranges, for example for family, devices and guests, and pick a free address from them when they create a certificate. The page also shows how to keep dynamic addresses out of the ranges. See the [README](README.md#ip-ranges).
@@ -18,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **No static IP twice** — with the same address, the second client could not connect. OpenVPN UI now refuses an address that is taken, outside the networks of the server or reserved.
 - **Removed certificates free their static IP** — the file in `staticclients` stayed behind, also after a failed creation, and a new client with the same name got the old address.
 - **Wide tables can be scrolled on phones** — the right part, such as the buttons in the list of certificates, was cut off.
+- **Labels for screen readers** — 92 fields on the pages for certificates, server, client, EasyRSA vars, settings and profile were not connected with their label.
 
 ## [0.10.1] - 2026-12-28
 
