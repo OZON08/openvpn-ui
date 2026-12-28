@@ -201,7 +201,10 @@ func (s *Scraper) scrapeOnce() {
 		// Keep VpnSession counters mirroring the latest cumulative values.
 		session.BytesIn = c.BytesReceived
 		session.BytesOut = c.BytesSent
-		if err := session.Update("BytesIn", "BytesOut"); err != nil {
+		if c.VirtualIP != "" {
+			session.VirtualIP = c.VirtualIP
+		}
+		if err := session.Update("BytesIn", "BytesOut", "VirtualIP"); err != nil {
 			logs.Warn("session counter update failed: %v", err)
 		}
 

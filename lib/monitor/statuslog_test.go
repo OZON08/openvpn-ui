@@ -203,7 +203,8 @@ func TestParseConnectedSince(t *testing.T) {
 		input    string
 		wantZero bool
 	}{
-		// All five layouts the function recognises
+		// All layouts the function recognises
+		{"2026-12-28 09:00:00", false},                // time.DateTime, as OpenVPN 2.7 writes it
 		{"Thu Jun 20 10:00:00 2026", false},           // time.ANSIC
 		{"Thu Jun  5 10:00:00 2026", false},            // double-space day variant
 		{"Mon Jan 2 10:00:00 2026", false},            // single-space day variant
@@ -323,6 +324,23 @@ func TestParseStatusLog_IPv6Virtual(t *testing.T) {
 	} {
 		if got[name] != want {
 			t.Errorf("%s: want %q, got %q", name, want, got[name])
+		}
+	}
+}
+
+// OpenVPN lists the networks behind a client in random order with its own address.
+func TestParseStatusLog_NetworksBehindClients(t *testing.T) {
+	clients, err := ParseStatusLog(testdata("v2-iroute.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"site": "10.0.70.7", "dual": "10.0.70.8", "six": "2001:db8:42::10"}
+	if len(clients) != len(want) {
+		t.Fatalf("got %d clients", len(clients))
+	}
+	for _, c := range clients {
+		if c.VirtualIP != want[c.CommonName] {
+			t.Errorf("%s has the address %q, want %q", c.CommonName, c.VirtualIP, want[c.CommonName])
 		}
 	}
 }
