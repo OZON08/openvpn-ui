@@ -17,6 +17,7 @@ const (
 	ActionSign   Action = "sign"
 	ActionRevoke Action = "revoke"
 	ActionRefuse Action = "refuse"
+	ActionImport Action = "import" // a valid certificate from before the signer
 	ActionServer Action = "server" // the name of the server, which no client gets
 )
 
@@ -61,7 +62,7 @@ func readLedger(dir string) ([]Entry, error) {
 			return nil, fmt.Errorf("line %d of the ledger is damaged: %w", len(entries)+1, err)
 		}
 		switch entry.Action {
-		case ActionSign, ActionRevoke, ActionRefuse, ActionServer:
+		case ActionSign, ActionRevoke, ActionRefuse, ActionImport, ActionServer:
 			entries = append(entries, entry)
 		default:
 			return nil, fmt.Errorf("line %d of the ledger has the unknown action %q", len(entries)+1, entry.Action)

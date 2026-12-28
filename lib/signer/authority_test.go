@@ -291,19 +291,41 @@ func TestOpenStops(t *testing.T) {
 
 func TestNobodyFillsTheDisk(t *testing.T) {
 	a, dir := newAuthority(t)
-	for range maxEvents - 1 {
-		a.events = append(a.events, time.Now())
-	}
-	for range 3 {
+	for range maxEvents + 5 {
 		if _, err := a.Revoke("xyz"); !errors.Is(err, ErrRefused) {
-			t.Errorf("error %v", err)
+			t.Fatalf("error %v", err)
 		}
 	}
-	if got := strings.Count(ledgerText(dir), "\n"); got != 1 {
+	if got := strings.Count(ledgerText(dir), "\n"); got != maxEvents {
 		t.Errorf("%d entries", got)
 	}
-	if _, err := a.Revoke("0A"); !errors.Is(err, ErrLimit) {
+	must(a.Revoke("0A"))
+	for range maxEvents {
+		a.unknown = append(a.unknown, time.Now())
+	}
+	if _, err := a.Revoke("0B"); !errors.Is(err, ErrLimit) {
 		t.Errorf("error %v", err)
+	}
+}
+
+// Whoever controls the web process must not be able to keep a certificate from being revoked.
+func TestKnownCertificatesCanAlwaysBeRevoked(t *testing.T) {
+	a, dir := newAuthority(t)
+	must(0, appendLedger(dir, Entry{Time: time.Now(), Action: ActionImport, Serial: "0C"}))
+	issued := FormatSerial(parseCert(must(a.Sign(request("alice", ecKey(), nil), 30))).SerialNumber)
+	a = must(Open(dir, limits))
+	for range maxEvents {
+		a.refused = append(a.refused, time.Now())
+		a.unknown = append(a.unknown, time.Now())
+		a.signed = append(a.signed, time.Now())
+	}
+	for _, serial := range []string{issued, "0C"} {
+		if got := revokedOn(a, must(a.Revoke(serial))); !slices.Contains(got, serial) {
+			t.Errorf("%s is not on the list: %v", serial, got)
+		}
+	}
+	if len(a.unknown) != maxEvents {
+		t.Error("known certificates count as unknown")
 	}
 }
 

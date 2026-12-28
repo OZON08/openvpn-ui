@@ -26,7 +26,8 @@ import (
 
 const (
 	crlDays = 180
-	// maxEvents limits revocations and refused requests of a day, so that nobody fills the disk.
+	// maxEvents limits the entries of a day about refused requests, and about revocations of unknown
+	// certificates, so that nobody fills the disk. Known certificates can always be revoked.
 	maxEvents = 1000
 )
 
@@ -66,13 +67,15 @@ type Authority struct {
 	revoked []x509.RevocationListEntry
 	servers []string
 	signed  []time.Time // of the last day
-	events  []time.Time // of the last day
+	refused []time.Time // of the last day
+	unknown []time.Time // revocations of unknown certificates, of the last day
+	known   map[string]bool
 	crl     *x509.RevocationList
 }
 
 // Open loads key, certificate and ledger. It fails rather than forgetting a revocation.
 func Open(dir string, limits Limits) (*Authority, error) {
-	a := &Authority{dir: dir, limits: limits, now: time.Now, servers: defaultNames}
+	a := &Authority{dir: dir, limits: limits, now: time.Now, servers: defaultNames, known: map[string]bool{}}
 	var err error
 	if a.cert, a.key, err = loadCA(filepath.Join(dir, "ca.crt"), filepath.Join(dir, "ca.key")); err != nil {
 		return nil, err
@@ -108,6 +111,9 @@ func (a *Authority) remember(entry Entry) error {
 	switch entry.Action {
 	case ActionSign:
 		a.signed = append(a.signed, entry.Time)
+		a.known[entry.Serial] = true
+	case ActionImport:
+		a.known[entry.Serial] = true
 	case ActionServer:
 		a.servers = append(a.servers, entry.Name)
 	case ActionRevoke:
@@ -116,9 +122,11 @@ func (a *Authority) remember(entry Entry) error {
 			return err
 		}
 		a.revoked = append(a.revoked, x509.RevocationListEntry{SerialNumber: serial, RevocationTime: entry.Time})
-		a.events = append(a.events, entry.Time)
+		if !a.known[FormatSerial(serial)] {
+			a.unknown = append(a.unknown, entry.Time)
+		}
 	case ActionRefuse:
-		a.events = append(a.events, entry.Time)
+		a.refused = append(a.refused, entry.Time)
 	}
 	return nil
 }
@@ -133,7 +141,7 @@ func (a *Authority) record(entry Entry) error {
 }
 
 func (a *Authority) refuse(name, reason string) error {
-	if a.ofLastDay(&a.events) < maxEvents {
+	if a.ofLastDay(&a.refused) < maxEvents {
 		if err := a.record(Entry{Action: ActionRefuse, Name: name, Reason: reason}); err != nil {
 			return err
 		}
@@ -261,8 +269,8 @@ func (a *Authority) Revoke(serial string) ([]byte, error) {
 	if a.isRevoked(number) {
 		return a.currentCRL()
 	}
-	if a.ofLastDay(&a.events) >= maxEvents {
-		return nil, fmt.Errorf("%w: %d revocations and refused requests", ErrLimit, maxEvents)
+	if !a.known[FormatSerial(number)] && a.ofLastDay(&a.unknown) >= maxEvents {
+		return nil, fmt.Errorf("%w: %d revocations of unknown certificates", ErrLimit, maxEvents)
 	}
 	if err := a.record(Entry{Action: ActionRevoke, Serial: FormatSerial(number)}); err != nil {
 		return nil, err
@@ -339,13 +347,9 @@ func loadCA(certPath, keyPath string) (*x509.Certificate, crypto.Signer, error) 
 	if err != nil {
 		return nil, nil, err
 	}
-	block := findBlock(text, "CERTIFICATE")
-	if block == nil {
-		return nil, nil, errors.New("ca.crt holds no certificate")
-	}
-	cert, err := x509.ParseCertificate(block.Bytes)
+	cert, err := parseCertificate(text)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, fmt.Errorf("ca.crt: %w", err)
 	}
 	if text, err = os.ReadFile(keyPath); err != nil {
 		return nil, nil, err
@@ -358,6 +362,14 @@ func loadCA(certPath, keyPath string) (*x509.Certificate, crypto.Signer, error) 
 		return nil, nil, errors.New("ca.key does not belong to ca.crt")
 	}
 	return cert, key, nil
+}
+
+func parseCertificate(text []byte) (*x509.Certificate, error) {
+	block := findBlock(text, "CERTIFICATE")
+	if block == nil {
+		return nil, errors.New("this file holds no certificate")
+	}
+	return x509.ParseCertificate(block.Bytes)
 }
 
 func parseKey(text []byte) (crypto.Signer, error) {
