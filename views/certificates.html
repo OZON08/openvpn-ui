@@ -257,14 +257,14 @@
         <form role="form" action="{{urlfor "CertificatesController.Post"}}" method="post">{{ .xsrfdata }}
           <div class="box-body">
             <div class="form-group has-success {{if field_error_exist .validation "Name" }}has-error{{end}}">
-              <label class="control-label" for="name" title="{{t $.Lang "Name should not have spaces."}}"><i class="fa fa-bell-o"></i>Name</label>
+              <label class="control-label" for="Name" title="{{t $.Lang "Name should not have spaces."}}"><i class="fa fa-bell-o"></i>Name</label>
               <input type="text" class="form-control is-warning" pattern="^[^\s]+$" placeholder="{{t $.Lang "Certificate Name"}}" id="Name" name="Name">
               <span class="text-muted" title="{{t $.Lang "Name should not have spaces."}}">{{t $.Lang "Common name of the certificate."}}<span>
             </div>
 
             {{ if eq (printf "%d" $.SettingsC.FuncMode) "1" }}
             <div class="form-group has-success {{if field_error_exist .validation "TFAName" }}has-error{{end}}">
-              <label class="control-label" for="tfaname" title="{{t $.Lang "2FAName should not have spaces."}}"><i class="fa fa-bell-o"></i>{{t $.Lang "2FA Name"}}</label>
+              <label class="control-label" for="TFAName" title="{{t $.Lang "2FAName should not have spaces."}}"><i class="fa fa-bell-o"></i>{{t $.Lang "2FA Name"}}</label>
               <input type="text" class="form-control is-warning" pattern="^[^\s]+$" placeholder="alice@wonderland.ua" id="TFAName" name="TFAName">
               <span class="text-muted" title="{{t $.Lang "Name should not have spaces."}}">{{t $.Lang "Unique 2FA name of the certificate."}}<span>
             </div>
@@ -277,8 +277,8 @@
             {{end}}
     
             <div class="form-group">
-              <label for="name">{{t $.Lang "Passphrase (Optional)"}}</label>
-              <input type="password" class="form-control" placeholder="{{t $.Lang "Enter Password"}}" id="password-input" id="passphrase" name="passphrase">
+              <label for="password-input">{{t $.Lang "Passphrase (Optional)"}}</label>
+              <input type="password" class="form-control" placeholder="{{t $.Lang "Enter Password"}}" id="password-input" name="passphrase">
               <a href="#" class="password-control" title="{{t $.Lang "Show or Hide Password"}}"></a>
               <span class="text-muted">{{t $.Lang "Passphrase is used for privte key protection."}}</span>
             </div>
@@ -286,43 +286,43 @@
             {{template "common/address.html" .}}
 
             <div class="form-group">
-              <label for="name" title="EASYRSA_REQ_EMAIL">{{t $.Lang "Client Email"}}</label>
+              <label for="EasyRSAReqEmail" title="EASYRSA_REQ_EMAIL">{{t $.Lang "Client Email"}}</label>
               <input type="email" class="form-control" placeholder="{{t $.Lang "Client Email"}}" id="EasyRSAReqEmail" name="EasyRSAReqEmail" value="{{ .EasyRSA.EasyRSAReqEmail }}">
               <span class="text-muted">{{t $.Lang "The New Client e-mail address."}}</span>
             </div>
 
             <div class="form-group">
-              <label for="name" title="EASYRSA_REQ_COUNTRY">{{t $.Lang "Expired Days"}}</label>
+              <label for="EasyRSACertExpire" title="EASYRSA_REQ_COUNTRY">{{t $.Lang "Expired Days"}}</label>
               <input type="number" min="1" class="form-control" placeholder="825" pattern="^\d{1,6}$" id="EasyRSACertExpire" name="EasyRSACertExpire" value="{{ .EasyRSA.EasyRSACertExpire }}">
               <span class="text-muted">{{t $.Lang "Number of days until Client certificate expire. The recommended value is 825."}}</span>
             </div>
 
             <div class="form-group">
-              <label for="name" title="{{t $.Lang "Cert days to expire"}}">{{t $.Lang "Client Country Name"}}</label>
+              <label for="EasyRSAReqCountry" title="{{t $.Lang "Cert days to expire"}}">{{t $.Lang "Client Country Name"}}</label>
               <input type="text" class="form-control" placeholder="UA" pattern="^[A-Za-z]{2}$" id="EasyRSAReqCountry" name="EasyRSAReqCountry" value="{{ .EasyRSA.EasyRSAReqCountry }}">
               <span class="text-muted">{{t $.Lang "The two-letter DN Organisational field for Country Code (e.g. UA)."}}</span>
             </div>
 
             <div class="form-group">
-              <label for="name" title="EASYRSA_REQ_PROVINCE">{{t $.Lang "Client State or Region Name"}}</label>
+              <label for="EasyRSAReqProvince" title="EASYRSA_REQ_PROVINCE">{{t $.Lang "Client State or Region Name"}}</label>
               <input type="text" class="form-control" placeholder="KY" pattern="^[A-Za-z]{2}$" id="EasyRSAReqProvince" name="EasyRSAReqProvince" value="{{ .EasyRSA.EasyRSAReqProvince }}">
               <span class="text-muted">{{t $.Lang "The two-letter DN Organisational field for province code (e.g. KY for \"Kyiv region\")."}}</span>
             </div>
 
             <div class="form-group">
-              <label for="name" title="EASYRSA_REQ_CITY">{{t $.Lang "Client City Name"}}</label>
+              <label for="EasyRSAReqCity" title="EASYRSA_REQ_CITY">{{t $.Lang "Client City Name"}}</label>
               <input type="text" class="form-control" placeholder="Kyiv" id="EasyRSAReqCity" name="EasyRSAReqCity" value="{{ .EasyRSA.EasyRSAReqCity }}">
               <span class="text-muted">{{t $.Lang "The city of DN Organisation."}}</span>
             </div>
 
             <div class="form-group">
-              <label for="name" title="EASYRSA_REQ_ORG">{{t $.Lang "Client Organisation"}}</label>
+              <label for="EasyRSAReqOrg" title="EASYRSA_REQ_ORG">{{t $.Lang "Client Organisation"}}</label>
               <input type="text" class="form-control" placeholder="SweetHome" id="EasyRSAReqOrg" name="EasyRSAReqOrg" value="{{ .EasyRSA.EasyRSAReqOrg }}">
               <span class="text-muted">{{t $.Lang "The Client name of DN Organisation."}}</span>
             </div>
 
             <div class="form-group">
-              <label for="name" title="EASYRSA_REQ_OU">{{t $.Lang "Client Organisation Unit Name"}}</label>
+              <label for="EasyRSAReqOu" title="EASYRSA_REQ_OU">{{t $.Lang "Client Organisation Unit Name"}}</label>
               <input type="text" class="form-control" placeholder="GarageVPN" id="EasyRSAReqOu" name="EasyRSAReqOu" value="{{ .EasyRSA.EasyRSAReqOu }}">
               <span class="text-muted">{{t $.Lang "The Client Organisational Unit of DN Organisation."}}</span>
             </div>
