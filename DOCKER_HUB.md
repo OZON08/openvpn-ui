@@ -17,7 +17,7 @@ OpenVPN server web administration interface — quick to deploy, easy to use.
 - Status page with server statistics and connected clients list
 - Supports **tunnel** (`dev tun`) and **bridge** (`dev tap`) server configurations
 - Generate, download, renew, revoke, delete and view client certificates
-- Client **passphrase** and **static IP** assignment during certificate generation
+- Client **passphrase** and **static IP**, picked from named **IP ranges** and changeable later
 - Two-factor authentication (**2FA/MFA**) for VPN connections and for the login to the UI (authenticator app or email)
 - Change EasyRSA vars including certificate and CRL expiration time
 - Maintain EasyRSA PKI infrastructure (init, build-ca, gen-dh, build-crl, gen-ta, revoke)
@@ -29,6 +29,7 @@ OpenVPN server web administration interface — quick to deploy, easy to use.
 - Admin credentials passed via environment variables
 - Google OAuth 2.0 login support
 - Alpine Linux base, Go 1.27.5, Beego 2.3.10, EasyRSA 3.x, OpenSSL 3.x
+- **v0.11.0**: IP ranges — named parts of the server networks, for example for family, devices and guests, to pick a free static IP from. The static IP of a client can be changed later without a new certificate, and no address is given out twice. **Change the image tag from `0.10` to `0.11`, the tag `0.10` gets no more updates.**
 - **v0.10.1**: Security release — clients with a static IP in the guest network now use the VPN, before their traffic went past it. **Check the page "Certificates" after the update**, it lists existing clients that need one more line. The monitor shows one session for each connection.
 - **v0.10.0**: Two-factor authentication for the login to the UI — authenticator app or codes by email, recovery codes, optional or required for all users. **Change the image tag from `0.9` to `0.10`, the tag `0.9` gets no more updates.** Back up the new file `2fa.key` together with `data.db`.
 - **v0.9.11**: Security release — a login is locked for 15 minutes after 5 failures, and addresses in the audit log cannot be forged. **Behind a reverse proxy, set `OPENVPN_UI_TRUSTED_PROXIES` to its address.** From v0.9.10, only the image changes.
@@ -96,7 +97,7 @@ services:
 
   openvpn-ui:
     container_name: openvpn-ui
-    image: ozon08/openvpn-ui:0.10
+    image: ozon08/openvpn-ui:0.11
     environment:
       - OPENVPN_ADMIN_USERNAME=admin
       - OPENVPN_ADMIN_PASSWORD=changeme
@@ -139,7 +140,7 @@ docker run \
   -e OPENVPN_ADMIN_USERNAME='admin' \
   -e OPENVPN_ADMIN_PASSWORD='changeme' \
   -p 8080:8080/tcp \
-  ozon08/openvpn-ui:0.10
+  ozon08/openvpn-ui:0.11
 ```
 
 ## Environment Variables
@@ -167,7 +168,7 @@ After the first start:
 ## Upgrade
 
 ```shell
-docker pull ozon08/openvpn-ui:0.10
+docker pull ozon08/openvpn-ui:0.11
 docker rm openvpn-ui --force
 docker compose up -d
 ```

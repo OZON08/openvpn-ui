@@ -85,7 +85,7 @@ A container with `network_mode: service:openvpn` loses its network when `openvpn
 ```yaml
     openvpn-ui:
        container_name: openvpn-ui
-       image: ozon08/openvpn-ui:0.10
+       image: ozon08/openvpn-ui:0.11
        environment:
            - OPENVPN_ADMIN_USERNAME={{ ovpnui_user }}
            - OPENVPN_ADMIN_PASSWORD={{ ovpnui_password }}
@@ -144,7 +144,7 @@ services:
 
     openvpn-ui:
        container_name: openvpn-ui
-       image: ozon08/openvpn-ui:0.10
+       image: ozon08/openvpn-ui:0.11
        environment:
            - OPENVPN_ADMIN_USERNAME=admin
            - OPENVPN_ADMIN_PASSWORD=gagaZush
@@ -225,7 +225,7 @@ iptables -A FORWARD -d 10.0.70.77 -s 10.0.70.88 -j DROP
 Images have an SBOM in SPDX format and a provenance record attached. Show the package list with:
 
 ```shell
-docker buildx imagetools inspect ozon08/openvpn-ui:0.10 --format '{{ json .SBOM }}'
+docker buildx imagetools inspect ozon08/openvpn-ui:0.11 --format '{{ json .SBOM }}'
 ```
 
 #### Run this image using the Dockerfile
@@ -246,7 +246,7 @@ docker run \
 -e OPENVPN_ADMIN_USERNAME='admin' \
 -e OPENVPN_ADMIN_PASSWORD='gagaZush' \
 -p 8080:8080/tcp \
-ozon08/openvpn-ui:0.10
+ozon08/openvpn-ui:0.11
 ```
 
 Run the OpenVPN Server image:
@@ -397,10 +397,10 @@ unset OPENVPN_ADMIN_PASSWORD
 
 | Tag | Moves to | Use it for |
 |---|---|---|
-| `0.10` | every 0.10 release and security fix | servers, recommended |
-| `0.9` | nothing anymore, it stays on 0.9.11 | please change to `0.10` |
-| `0.10.1` | rebuilds with updated Alpine packages, but only while it is the newest version | staying on one version. It gets no fixes after the next release, and never fixes in Go code, they are released as `0.10.1.1` |
-| `0.10.1-` and a date | nothing, it is fixed. Exists from the first rebuild of a version on | going back to an earlier image |
+| `0.11` | every 0.11 release and security fix | servers, recommended |
+| `0.10`, `0.9` | nothing anymore, they stay on 0.10.1 and 0.9.11 | please change to `0.11` |
+| `0.11.0` | rebuilds with updated Alpine packages, but only while it is the newest version | staying on one version. It gets no fixes after the next release, and never fixes in Go code, they are released as `0.11.0.1` |
+| `0.11.0-` and a date | nothing, it is fixed. Exists from the first rebuild of a version on | going back to an earlier image |
 | `latest` | every release and security fix | trying it out |
 | `dev` | every change on `main`, amd64 only | testing |
 
@@ -463,10 +463,10 @@ docker inspect --format='{{json .Config.Labels}}' openvpn-ui
 ```shell
 docker tag $(docker inspect --format='{{.Image}}' openvpn-ui) local/openvpn-ui:backup
 ```
-3. Make sure your docker-compose.yml file is up to date with **desired new version** of image. The tag `0.10` gets every 0.10 release, a tag such as `0.9` stays on 0.9:
+3. Make sure your docker-compose.yml file is up to date with **desired new version** of image. The tag `0.11` gets every 0.11 release, a tag such as `0.10` stays on 0.10:
 ```shell
 admin@aws3:~/openvpn $ cat docker-compose.yml | grep image
-       image: ozon08/openvpn-ui:0.10
+       image: ozon08/openvpn-ui:0.11
 admin@aws3:~/openvpn $
 ```
 During the next container start, docker will use image tag from this file to deploy new container.
@@ -474,11 +474,11 @@ During the next container start, docker will use image tag from this file to dep
 ##### Upgrade Steps
 1. Pull new image to your host. Old image will be replaced:
 ```shell
-docker pull ozon08/openvpn-ui:0.10
+docker pull ozon08/openvpn-ui:0.11
 ```
 2. Confirm new image is pulled with desired version:
 ```shell
-docker inspect --format='{{json .Config.Labels}}' ozon08/openvpn-ui:0.10
+docker inspect --format='{{json .Config.Labels}}' ozon08/openvpn-ui:0.11
 {"maintainer":"Mr.Philipp <d3vilh@github.com>","version":"0.9.4"}
 ```
 3. Stop and remove old container:
@@ -580,6 +580,7 @@ And you are done with the upgrade process.
   | **0.9.5** | **no schema changes** | **no schema changes**     | **no schema changes**           |
   | **0.9.7** | user_certificate      | new table                     | Profile > Certificate Assignments |
   | **0.10.0** | second_factor, recovery_code, login_policy | new tables | Profile > Two-factor authentication |
+  | **0.11.0** | ip_range | new table | Configuration > IP ranges |
 
   </details>
 
@@ -597,15 +598,15 @@ docker rm openvpn-ui --force
 ```
 2. Remove updated openvpn-ui image:
 ```shell
-docker image rm ozon08/openvpn-ui:0.10
+docker image rm ozon08/openvpn-ui:0.11
 ```
 3. Restore old openvpn-ui image:
 ```shell
-docker tag local/openvpn-ui:backup ozon08/openvpn-ui:0.10
+docker tag local/openvpn-ui:backup ozon08/openvpn-ui:0.11
 ```
 4. Confirm you have old image version:
 ```shell
-docker inspect --format='{{json .Config.Labels}}' ozon08/openvpn-ui:0.10
+docker inspect --format='{{json .Config.Labels}}' ozon08/openvpn-ui:0.11
 {"maintainer":"Mr.Philipp <d3vilh@github.com>","version":"0.5"}
 ```
 
@@ -1083,7 +1084,7 @@ Example docker-compose snippet adding the monitor env vars:
 
 ```yaml
     openvpn-ui:
-      image: ozon08/openvpn-ui:0.10
+      image: ozon08/openvpn-ui:0.11
       environment:
         - OPENVPN_ADMIN_USERNAME=admin
         - OPENVPN_ADMIN_PASSWORD=changeme

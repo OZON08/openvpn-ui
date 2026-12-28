@@ -37,6 +37,50 @@ func TestPostFormsCarryTheToken(t *testing.T) {
 	}
 }
 
+var (
+	templateCode = regexp.MustCompile(`(?s)<!--.*?-->|\{\{.*?\}\}`)
+	fieldOrLabel = regexp.MustCompile(`(?s)<(input|select|textarea|label|/label)\b[^>]*>`)
+	hiddenField  = regexp.MustCompile(`type="(hidden|submit)"`)
+	attrID       = regexp.MustCompile(`\sid="([^"]*)"`)
+	attrFor      = regexp.MustCompile(`\sfor="([^"]+)"`)
+)
+
+// Screen readers name a field by its label (WCAG 1.3.1).
+func TestFieldsHaveALabel(t *testing.T) {
+	files, _ := filepath.Glob(filepath.Join("..", "views", "*.html"))
+	more, _ := filepath.Glob(filepath.Join("..", "views", "*", "*.html"))
+	for _, file := range append(files, more...) {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tags := fieldOrLabel.FindAllStringSubmatch(templateCode.ReplaceAllString(string(raw), "X"), -1)
+		labels, seen := map[string]bool{}, map[string]bool{}
+		for _, tag := range tags {
+			if target := attrFor.FindStringSubmatch(tag[0]); target != nil {
+				labels[target[1]] = true
+			}
+		}
+		inLabel := false
+		for _, tag := range tags {
+			switch tag[1] {
+			case "label", "/label":
+				inLabel = tag[1] == "label"
+				continue
+			}
+			ids := attrID.FindAllStringSubmatch(tag[0], -1)
+			if hiddenField.MatchString(tag[0]) || inLabel || strings.Contains(tag[0], "aria-label") {
+				continue
+			}
+			if len(ids) != 1 || !labels[ids[0][1]] || seen[ids[0][1]] {
+				t.Errorf("%s: no label, or no id of its own: %.120s", file, tag[0])
+				continue
+			}
+			seen[ids[0][1]] = true
+		}
+	}
+}
+
 func TestPickSessionToClose(t *testing.T) {
 	old := &models.VpnSession{RealIP: "203.0.113.1", ConnectedAt: time.Unix(100, 0)}
 	newer := &models.VpnSession{RealIP: "203.0.113.1", ConnectedAt: time.Unix(200, 0)}
