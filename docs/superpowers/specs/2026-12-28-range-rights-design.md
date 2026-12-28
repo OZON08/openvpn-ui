@@ -70,6 +70,8 @@ Both containers already share `config`, so no Compose file changes.
 
 - One line for each range with `home` or `internet`. `full` needs no rule and has no line.
 - The UI writes it when a range is saved or deleted, and when it starts, through a temporary file and a rename.
+- A file that somebody wrote by hand is never replaced, otherwise its restrictions would vanish with the update. The page
+  says so, and offers no rights until the file is removed.
 - Ranges without a network of the server are written too: their clients can still have these addresses.
 
 ## The server: `bin/access.sh`

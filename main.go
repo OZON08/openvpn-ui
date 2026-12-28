@@ -58,6 +58,9 @@ func main() {
 	models.CreateDefaultOVClientConfig(*configDir, defaultSettings.OVConfigPath, defaultSettings.MIAddress, defaultSettings.MINetwork)
 	models.CreateDefaultEasyRSAConfig(*configDir, defaultSettings.EasyRSAPath, defaultSettings.MIAddress, defaultSettings.MINetwork)
 	state.GlobalCfg = *defaultSettings
+	if err := lib.SyncAccess(); err != nil {
+		logs.Warn("The access rights of the IP ranges are not handed over to the server: %v", err)
+	}
 
 	// Browsers leave the session cookie out of forged cross-site POST requests.
 	web.BConfig.WebConfig.Session.SessionCookieSameSite = http.SameSiteLaxMode

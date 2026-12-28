@@ -31,6 +31,7 @@
 3. `HOME_SUB` holds several networks with commas: each one is the home network, for the rules and for the page. (Tasks 1 and 3)
 4. The server image goes back to 0.6.5 and old `run/access.state` is left: the page does not say "active". (Task 3)
 5. The database of 0.12 is used by 0.11 again: ranges can still be created and saved. (Task 6)
+6. `access.conf` was written by hand before the UI came to 0.12: the UI does not replace it, so no restriction vanishes. The page says why no rights can be chosen. (Tasks 3 and 4, found while building)
 
 ---
 
@@ -113,16 +114,19 @@ const AccessHome, AccessInternet = "home", "internet"
 type IPRange struct { /* as before */ Access string `orm:"size(16);default()"` }
 
 // lib
+type AccessFiles struct{ dir string }             // OpenAccessFiles uses state.GlobalCfg
+func (f AccessFiles) Write([]models.IPRange) error // ErrAccessByHand if somebody else wrote the file
+func (f AccessFiles) Read() ServerAccess
+func (f AccessFiles) Wait([]models.IPRange, time.Duration) bool // until the server confirms these rights
+func SyncAccess() error                            // loads the ranges and writes them
+
 type ServerAccess struct {
 	Supported          bool           // access.state exists and has the version of run/version
+	ByHand             bool           // config/access.conf is not from the UI
 	Trust, Guest, Home []netip.Prefix // several with commas
 	File, Error        string
 }
-func ReadServerAccess(ovConfigPath string) ServerAccess
-func (a ServerAccess) Active(ranges []models.IPRange) bool // checksum of our file
-func AccessFile(ranges []models.IPRange) string            // sorted by first address
-func SyncAccess() error                                    // loads the ranges and writes config/access.conf
-func WaitForAccess(limit time.Duration) ServerAccess       // until it is active or has an error
+func (a ServerAccess) Active([]models.IPRange) bool // checksum of our file
 ```
 
 - [ ] **Step 1: Failing tests** in `lib/access_test.go`:
