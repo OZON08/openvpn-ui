@@ -47,7 +47,7 @@ services:
 
     openvpn-ui:
         container_name: openvpn-ui
-        image: ozon08/openvpn-ui:0.12
+        image: ozon08/openvpn-ui:0.13
         environment:
             - OPENVPN_ADMIN_USERNAME=${OPENVPN_ADMIN_USERNAME}
             - OPENVPN_ADMIN_PASSWORD=${OPENVPN_ADMIN_PASSWORD}
@@ -56,6 +56,7 @@ services:
             # Set a strong token to enable the client-disconnect webhook; must match
             # OPENVPN_UI_HOOK_TOKEN on the openvpn service above.
             - OPENVPN_UI_MONITORING_HOOK_TOKEN=${OPENVPN_UI_MONITORING_HOOK_TOKEN:-}
+            # - SIGNER_SOCKET=/run/signer/signer.sock # with the service openvpn-signer
             # - OPENVPN_UI_MONITORING_ENABLED=true
             # - OPENVPN_UI_MONITORING_SCRAPE_INTERVAL_S=60
             # - OPENVPN_UI_MONITORING_SAMPLE_RETENTION_DAYS=30
@@ -78,6 +79,7 @@ services:
             - ./log:/var/log/openvpn:ro
             - ./db:/opt/openvpn-ui/db
             - ./pki:/usr/share/easy-rsa/pki
+            # - ./signer:/run/signer # with the service openvpn-signer
         restart: always
         healthcheck:
             test: ["CMD", "wget", "-qO/dev/null", "http://localhost:8080"]
@@ -88,3 +90,29 @@ services:
         depends_on:
             openvpn:
                 condition: service_healthy
+
+    # Optional: keeps the key of the certificate authority away from the web process.
+    # Read "CA key in a container of its own" in the README first. Prepare the directories with:
+    #   sudo install -d -o 61196 -g 61195 -m 700 ca && sudo install -d -o 61196 -g 61195 -m 750 signer
+    # openvpn-signer:
+    #     container_name: openvpn-signer
+    #     image: ozon08/openvpn-ui:0.13
+    #     entrypoint: ["openvpn-signer"]
+    #     command: []
+    #     user: "61196:61195"
+    #     network_mode: none
+    #     read_only: true
+    #     cap_drop: [ALL]
+    #     security_opt: ["no-new-privileges:true"]
+    #     # environment:
+    #     #     - SIGNER_MAX_DAYS=825
+    #     #     - SIGNER_MAX_PER_DAY=50
+    #     volumes:
+    #         - ./ca:/ca
+    #         - ./signer:/run/signer
+    #     restart: always
+    #     healthcheck:
+    #         test: ["CMD", "openvpn-signer", "status"]
+    #         interval: 30s
+    #         timeout: 10s
+    #         retries: 3

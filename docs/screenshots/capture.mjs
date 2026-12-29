@@ -2,9 +2,10 @@
 // Runs a headless Chromium, logs in with the creds in the env, walks the UI
 // and writes PNGs to docs/images (filenames match the README references).
 // It only opens pages and dialogs and never sends a form except the login.
-// The pictures need the clients of demo.py, which starts this script twice:
+// The pictures need the clients of demo.py, which starts this script three times:
 // UI_SECOND=1 takes the pictures of the two factor mode and of the monitor,
-// which needs up to two minutes to show the clients. Otherwise it takes all others.
+// which needs up to two minutes to show the clients. UI_SECOND=2 takes the ones
+// with a signer. Otherwise it takes all others.
 //
 // Usage (from docs/screenshots/):
 //   npm install
@@ -90,6 +91,7 @@ const views = [
   { file: 'TwoFactor', path: '/2fa' },
   { file: '2FA-Cert-Create', path: '/certificates', second: true,
     open: openDialog('#modal-default', { Name: 'Cheshire-Cat', TFAName: 'cheshire-cat@example.org' }) },
+  { file: 'Signer', path: '/dangerzone', second: 2 },
   { file: '2FA-Cert-details', path: '/certificates', second: true, open: openDialog('#Alice-modal') },
 ];
 
@@ -144,7 +146,7 @@ const browser = await chromium.launch();
 const context = await browser.newContext({ deviceScaleFactor: 1.5, locale: 'en-US' });
 const page = await context.newPage();
 
-const selected = views.filter(view => Boolean(view.second) === Boolean(process.env.UI_SECOND));
+const selected = views.filter(view => Number(view.second || 0) === Number(process.env.UI_SECOND || 0));
 for (const view of selected.filter(view => view.path === '/login')) await capture(page, view);
 
 await page.goto(`${UI_URL}/login`);

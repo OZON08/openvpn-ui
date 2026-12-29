@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/OZON08/openvpn-ui/lib/signer"
 	"github.com/OZON08/openvpn-ui/state"
 	"github.com/beego/beego/v2/core/logs"
 )
@@ -26,6 +27,7 @@ var pkiMu sync.Mutex
 type CRL struct {
 	Issued, Expires time.Time
 	revoked         []*big.Int
+	signed          *x509.RevocationList
 }
 
 // ReadCRL reads the list that the server uses.
@@ -34,6 +36,10 @@ func ReadCRL() (*CRL, error) {
 	if err != nil {
 		return nil, err
 	}
+	return parseCRL(content)
+}
+
+func parseCRL(content []byte) (*CRL, error) {
 	block, _ := pem.Decode(content)
 	if block == nil {
 		return nil, errors.New("crl.pem holds no certificate revocation list")
@@ -42,7 +48,7 @@ func ReadCRL() (*CRL, error) {
 	if err != nil {
 		return nil, err
 	}
-	crl := &CRL{Issued: list.ThisUpdate, Expires: list.NextUpdate}
+	crl := &CRL{Issued: list.ThisUpdate, Expires: list.NextUpdate, signed: list}
 	for _, entry := range list.RevokedCertificateEntries {
 		crl.revoked = append(crl.revoked, entry.SerialNumber)
 	}
@@ -67,10 +73,15 @@ func KeepCRL() {
 	}
 }
 
-// RenewCRL renews the list if less than half of its period is left. No revocation gets lost.
+// RenewCRL renews the list in time. No revocation gets lost.
 func RenewCRL() error {
 	pkiMu.Lock()
 	defer pkiMu.Unlock()
+	return CurrentAuthority().RenewCRL()
+}
+
+// RenewCRL starts easyrsa if less than half of the period is left.
+func (EasyRSAAuthority) RenewCRL() error {
 	former, err := ReadCRL()
 	if err != nil || !former.leftOf(2) {
 		return err
@@ -103,7 +114,10 @@ func keepRevocations() error {
 		return nil // a new PKI
 	}
 	if err == nil {
-		err = completeIndex(crl)
+		var changed string
+		if changed, err = completeIndex(crl); changed != "" {
+			logs.Warn("index.txt gets back revocations that only the certificate revocation list knows:\n%s", changed)
+		}
 	}
 	if err != nil {
 		return fmt.Errorf("the revocations in crl.pem cannot be kept, no new list is written: %w", err)
@@ -113,15 +127,15 @@ func keepRevocations() error {
 
 // completeIndex makes index.txt call everything revoked that is on the list, because easyrsa builds
 // a new list from this file alone. Earlier versions removed lines, and a backup can be older than the list.
-func completeIndex(crl *CRL) error {
+func completeIndex(crl *CRL) (changes string, err error) {
 	path := filepath.Join(state.GlobalCfg.EasyRSAPath, "pki", "index.txt")
 	content, err := os.ReadFile(path)
 	if err != nil {
-		return err
+		return "", err
 	}
 	missing := map[string]bool{}
 	for _, serial := range crl.revoked {
-		missing[indexSerial(serial)] = true
+		missing[signer.FormatSerial(serial)] = true
 	}
 	date := crl.Issued.UTC().Format("060102150405Z")
 	var index, changed strings.Builder
@@ -143,20 +157,13 @@ func completeIndex(crl *CRL) error {
 		changed.WriteString(line)
 	}
 	if changed.Len() == 0 {
-		return nil
+		return "", nil
 	}
 	info, err := os.Stat(path)
 	if err != nil {
-		return err
+		return "", err
 	}
-	logs.Warn("index.txt gets back revocations that only the certificate revocation list knows:\n%s", changed.String())
-	return replaceFile(path, index.String(), info.Mode().Perm())
-}
-
-// indexSerial writes a serial as openssl does, with whole bytes.
-func indexSerial(serial *big.Int) string {
-	text := fmt.Sprintf("%X", serial)
-	return strings.Repeat("0", len(text)%2) + text
+	return changed.String(), replaceFile(path, index.String(), info.Mode().Perm())
 }
 
 // runPKI runs a command that works on the PKI. The caller holds pkiMu.

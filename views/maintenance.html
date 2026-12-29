@@ -43,6 +43,11 @@
   </div>
   </div>
 
+{{if .signer}}
+<div class="alert alert-info" role="note" id="signer-keeps">
+  {{t $.Lang "The signer keeps the certificate authority. Actions that would delete or replace it are switched off."}}
+</div>
+{{end}}
 <div class="card card-danger">
   <div class="card-header with-border">
     <h3 class="card-title">{{t $.Lang "Remove Actions"}}</h3>
@@ -58,7 +63,7 @@
   <form role="form" action="{{urlfor "DangerController.Get"}}" method="post">
     <div class="card-body">
       <div class="form-group">
-        <button type="submit" formaction="{{urlfor "DangerController.DeletePKI" ":key" "remove_pki"}}" class="btn btn-warning btn-primary" style="width: 125px;" title="{{t $.Lang "Remove PKI"}}" onclick="return confirm('{{t $.Lang "Are you sure you want to Remove PKI?"}}');">{{t $.Lang "Delete PKI"}}</button>
+        <button type="submit" formaction="{{urlfor "DangerController.DeletePKI" ":key" "remove_pki"}}"{{if $.signer}} disabled aria-describedby="signer-keeps"{{end}} class="btn btn-warning btn-primary" style="width: 125px;" title="{{t $.Lang "Remove PKI"}}" onclick="return confirm('{{t $.Lang "Are you sure you want to Remove PKI?"}}');">{{t $.Lang "Delete PKI"}}</button>
         &nbsp; <span class="text-muted">{{t $.Lang "Delete PKI, all OpenVPN Server keys, and Client certificates."}} <b>{{t $.Lang "This will prevent clients from connecting using their current certificates!"}}</b></span>
       </div>
 
@@ -74,7 +79,7 @@
 
       <div class="card-body">
         <div class="form-group">
-          <button type="submit" formaction="{{urlfor "DangerController.DeletePKI" ":key" "remove_all"}}" class="btn btn-danger btn-primary" style="width: 125px;" title="{{t $.Lang "Remove All"}}" onclick="return confirm('{{t $.Lang "Are you sure you want to Remove ALL?"}}');">{{t $.Lang "DELETE ALL"}}</button>
+          <button type="submit" formaction="{{urlfor "DangerController.DeletePKI" ":key" "remove_all"}}"{{if $.signer}} disabled aria-describedby="signer-keeps"{{end}} class="btn btn-danger btn-primary" style="width: 125px;" title="{{t $.Lang "Remove All"}}" onclick="return confirm('{{t $.Lang "Are you sure you want to Remove ALL?"}}');">{{t $.Lang "DELETE ALL"}}</button>
           &nbsp; <span class="text-muted">{{t $.Lang "This button will execute all the seteps above, one by one - delete PKI, Server keys, Client certificates and &quot;*.ovpn&quot;."}}</span>
         </div>
       </div>
@@ -118,17 +123,17 @@
         </div>   
 
         <div class="form-group">
-          <button type="submit" formaction="{{urlfor "DangerController.InitPKI" ":key" "init-pki"}}" class="btn btn-warning btn-primary" style="width: 125px;" title="{{t $.Lang "Initialize PKI"}}" onclick="return confirm('{{t $.Lang "Are you sure you want to Initialize PKI?"}}');">{{t $.Lang "Initialize PKI"}}</button>
+          <button type="submit" formaction="{{urlfor "DangerController.InitPKI" ":key" "init-pki"}}"{{if $.signer}} disabled aria-describedby="signer-keeps"{{end}} class="btn btn-warning btn-primary" style="width: 125px;" title="{{t $.Lang "Initialize PKI"}}" onclick="return confirm('{{t $.Lang "Are you sure you want to Initialize PKI?"}}');">{{t $.Lang "Initialize PKI"}}</button>
           &nbsp; <span class="text-muted">{{t $.Lang "Initialize PKI by running &quot;easyrsa init-pki&quot;."}}</span>
         </div>   
 
         <div class="form-group">
-          <button type="submit" formaction="{{urlfor "DangerController.InitPKI" ":key" "build_ca"}}" class="btn btn-warning btn-primary" style="width: 125px;" title="{{t $.Lang "Build CA"}}" onclick="return confirm('{{t $.Lang "Are you sure you want to build CA?"}}');">{{t $.Lang "Build CA"}}</button>
+          <button type="submit" formaction="{{urlfor "DangerController.InitPKI" ":key" "build_ca"}}"{{if $.signer}} disabled aria-describedby="signer-keeps"{{end}} class="btn btn-warning btn-primary" style="width: 125px;" title="{{t $.Lang "Build CA"}}" onclick="return confirm('{{t $.Lang "Are you sure you want to build CA?"}}');">{{t $.Lang "Build CA"}}</button>
           &nbsp; <span class="text-muted">{{t $.Lang "Build CA by running &quot;easyrsa build-ca nopass&quot;."}}</span>
         </div>     
 
         <div class="form-group">
-          <button type="submit" formaction="{{urlfor "DangerController.InitPKI" ":key" "gen_req"}}" class="btn btn-warning btn-primary" style="width: 125px;" title="{{t $.Lang "Build Server"}}" onclick="return confirm('{{t $.Lang "Are you sure you want to build Server?"}}');">{{t $.Lang "Build Server"}}</button>
+          <button type="submit" formaction="{{urlfor "DangerController.InitPKI" ":key" "gen_req"}}"{{if $.signer}} disabled aria-describedby="signer-keeps"{{end}} class="btn btn-warning btn-primary" style="width: 125px;" title="{{t $.Lang "Build Server"}}" onclick="return confirm('{{t $.Lang "Are you sure you want to build Server?"}}');">{{t $.Lang "Build Server"}}</button>
           &nbsp; <span class="text-muted">{{t $.Lang "Generate a new Server Certificate, Key, and Encryption Files by running &quot;easyrsa gen-req&sign-req server nopas&quot;."}}</span>
         </div>     
 
@@ -144,7 +149,7 @@
 
         <div class="card-body">
           <div class="form-group">
-            <button type="submit" formaction="{{urlfor "DangerController.InitPKI" ":key" "init_all"}}" class="btn btn-danger btn-primary" style="width: 125px;" title="{{t $.Lang "Initialize PKI"}}" onclick="return confirm('{{t $.Lang "Are you sure you want to Initialize ALL?"}}');">{{t $.Lang "INITIALIZE ALL"}}</button>
+            <button type="submit" formaction="{{urlfor "DangerController.InitPKI" ":key" "init_all"}}"{{if $.signer}} disabled aria-describedby="signer-keeps"{{end}} class="btn btn-danger btn-primary" style="width: 125px;" title="{{t $.Lang "Initialize PKI"}}" onclick="return confirm('{{t $.Lang "Are you sure you want to Initialize ALL?"}}');">{{t $.Lang "INITIALIZE ALL"}}</button>
             &nbsp; <span class="text-muted">{{t $.Lang "This button will execute all the steps above one by one - copy EasyRSA vars and create PKI, CA, Server, DH, TA and CRL."}}</span>
           </div>
         </div>

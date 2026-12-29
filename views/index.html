@@ -13,6 +13,19 @@
   {{t $.Lang "OpenVPN UI could not renew it, see its log."}}
 </div>
 {{end}}
+{{with .signer}}
+{{if .Down}}
+<div class="alert alert-danger" role="alert">
+  {{t $.Lang "The signer does not answer. Check the container openvpn-signer."}}
+  {{t $.Lang "Until then, no certificate can be created, renewed or revoked. Clients can still connect."}}
+</div>
+{{end}}
+{{if .KeyLeft}}
+<div class="alert alert-warning" role="alert">
+  {{t $.Lang "The signer has taken over the CA key, but a copy is still in the PKI. Move the file pki/private/ca.key to a safe place outside of this server."}}
+</div>
+{{end}}
+{{end}}
 {{ if .Userinfo.IsAdmin }}
 <div class="row">
   <div class="col-lg-3 col-6">
@@ -253,6 +266,8 @@
           <span class="info-box-number3">{{ .ovversion }}</span>
           <span class="info-box-text">{{t $.Lang "Server image version:"}}</span>
           <span class="info-box-number3">{{ or .serverversion (t $.Lang "unknown") }}</span>
+          <span class="info-box-text">{{t $.Lang "CA key:"}}</span>
+          <span class="info-box-number3">{{if .signer}}{{t $.Lang "in the container of the signer"}}{{else}}{{t $.Lang "in the PKI of the UI"}}{{end}}</span>
         </div>
       </div>
     </div>

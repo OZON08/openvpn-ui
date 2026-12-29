@@ -36,6 +36,11 @@ if [[ $ACTION == "-b" ]]; then
         echo " OpenVPN-UI db backed up"
         cp -Rp $SERVER_ENV/pki $BACKUP_DIR
         echo " OpenVPN pki backed up"
+        if [ -d "$SERVER_ENV/ca" ]; then
+            install -d -m 700 "$BACKUP_DIR/ca"
+            cp -p "$SERVER_ENV"/ca/{ca.key,ca.crt,crl.pem,ledger.jsonl} "$BACKUP_DIR/ca"
+            echo " CA key and record of the signer backed up. Keep this backup in a safe place"
+        fi
         cp -Rp $SERVER_ENV/staticclients $BACKUP_DIR
         echo " OpenVPN staticclients backed up"
         cp -Rp $SERVER_ENV/clients $BACKUP_DIR
@@ -63,6 +68,16 @@ elif [[ $ACTION == "-r" ]]; then
         echo " OpenVPN-UI db restored"
         rm -rf $SERVER_ENV/pki; cp -Rp $BACKUP_DIR/pki $SERVER_ENV
         echo " OpenVPN pki restored"
+        if [ -d "$BACKUP_DIR/ca" ]; then
+            if [ -e "$SERVER_ENV/ca" ]; then
+                # The backup may not know the latest revocations
+                echo " CA key and record of the signer NOT restored, because $SERVER_ENV/ca exists"
+            else
+                install -d -o 61196 -g 61195 -m 700 "$SERVER_ENV/ca"
+                cp -p "$BACKUP_DIR"/ca/* "$SERVER_ENV/ca"
+                echo " CA key and record of the signer restored"
+            fi
+        fi
         rm -rf $SERVER_ENV/staticclients; cp -Rp $BACKUP_DIR/staticclients $SERVER_ENV
         echo " OpenVPN staticclients restored"
         rm -rf $SERVER_ENV/clients; cp -Rp $BACKUP_DIR/clients $SERVER_ENV

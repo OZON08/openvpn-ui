@@ -95,6 +95,9 @@ class Demo(Stack):
             # Saving makes the clients connect again. Then the server writes its status each minute, and the UI reads it each minute
             self.expect('monitor shows the clients', wait(self.monitor_ready, 180))
             self.capture('1')
+            self.start_signer()
+            self.as_root('rm pki/private/ca.key')  # the signer has the only copy now
+            self.capture('2')
             compress()
         finally:
             if not os.environ.get('KEEP'):  # KEEP=1 leaves the containers for a look at them

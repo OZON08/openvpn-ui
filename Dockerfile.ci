@@ -5,7 +5,8 @@ RUN apk add --no-cache gcc musl-dev git
 
 WORKDIR /app
 COPY . .
-RUN CGO_ENABLED=1 go build -mod=vendor -o openvpn-ui .
+RUN CGO_ENABLED=1 go build -mod=vendor -o openvpn-ui . \
+    && CGO_ENABLED=0 go build -mod=vendor -o openvpn-signer ./cmd/openvpn-signer
 
 # ---- Stage 2: Build qrencode ----
 FROM golang:1.27.5-alpine AS qrencode-builder
@@ -33,7 +34,8 @@ RUN apk upgrade --no-cache \
     && rm -rf /var/cache/apk/* \
     && chmod 755 /usr/share/easy-rsa/* \
     && addgroup -g 61195 openvpn-ui \
-    && adduser -D -u 61195 -G openvpn-ui openvpn-ui
+    && adduser -D -u 61195 -G openvpn-ui openvpn-ui \
+    && adduser -D -H -s /sbin/nologin -u 61196 -G openvpn-ui openvpn-signer
 
 COPY build/assets/start.sh                        /opt/start.sh
 COPY build/assets/generate_ca_and_server_certs.sh /opt/scripts/generate_ca_and_server_certs.sh
@@ -55,6 +57,7 @@ COPY --from=builder /app/conf         /opt/openvpn-ui/conf
 # /usr/share/easy-rsa. Must come AFTER the builder /app/conf COPY.
 COPY build/assets/app.conf            /opt/openvpn-ui/conf/app.conf
 
+COPY --from=builder /app/openvpn-signer /usr/local/bin/openvpn-signer
 COPY --from=qrencode-builder /app/qrencode/qrencode /opt/scripts/qrencode
 
 RUN chmod +x /opt/start.sh \
