@@ -827,7 +827,11 @@ OpenVPN UI and the gate each create a key of their own and know the fingerprint 
    echo "GATE_CLIENT_PIN=sha256:..." > .env
    ```
 4. Bring the authority there, over a way that you trust. The archive contains the CA key, so delete it on every machine afterwards.
-   - **You have used the signer on the VPN host:** pack its directory with `sudo tar --numeric-owner -czf authority.tar.gz ca`, and unpack it on the machine of the signer beside `docker-compose.yml` with `sudo tar --numeric-owner -xzpf authority.tar.gz`.
+   - **You have used the signer on the VPN host:** pack its directory, and unpack it on the machine of the signer beside `docker-compose.yml`. Only root can read the archive:
+     ```shell
+     sudo sh -c 'umask 077; tar --numeric-owner -czf authority.tar.gz ca'   # VPN host
+     sudo tar --numeric-owner -xzpf authority.tar.gz                        # machine of the signer
+     ```
    - **The key is still in the PKI:** run `docker compose restart openvpn-ui`, wait until it answers, and pack `pki` instead of `ca` with the same commands. After unpacking, import it. Then delete this copy of `pki` on the machine of the signer:
      ```shell
      docker compose run --rm -v ./pki:/import:ro openvpn-signer import /import
@@ -838,6 +842,7 @@ OpenVPN UI and the gate each create a key of their own and know the fingerprint 
    docker compose exec openvpn-gate openvpn-signer gate fingerprint
    ```
 6. **VPN host:** enter this fingerprint as `SIGNER_PIN=sha256:...` in the file `.env`, and run `docker compose up -d openvpn-ui`. The start page now shows "CA key: on another machine" and no error.
+
    <img src="https://github.com/OZON08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-SignerRemote.png" alt="Start page with the CA key on another machine and the fingerprint of OpenVPN UI" width="1000" border="1" />
 
 7. Move `ca` and `pki/private/ca.key`, whichever is left on the VPN host, to a safe place **outside of both machines**. Check that you can read it there before you remove it here. Older backups contain the key as well.
@@ -854,7 +859,7 @@ OpenVPN UI and the gate each create a key of their own and know the fingerprint 
 
 Set these rules in the firewall between the zones, not only on the machine: Docker opens published ports past tools such as `ufw`.
 
-VPN clients can look like the VPN host to that firewall, because the server hides them behind its own address. So add this line to `fw-rules.sh` of the VPN server, and restart the container `openvpn` once. This interrupts all clients for a moment:
+VPN clients can look like the VPN host to that firewall, because the server hides them behind its own address. So add this line to `fw-rules.sh` of the VPN server, and restart the container `openvpn` once. This interrupts all clients for a moment, and containers with `network_mode: service:openvpn` must be restarted after it:
 
 ```shell
 iptables -I FORWARD -i tun0 -d 10.0.50.10 -j DROP
