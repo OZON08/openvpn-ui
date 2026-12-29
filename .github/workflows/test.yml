@@ -71,5 +71,8 @@ jobs:
       - name: Build the image
         run: docker build -f Dockerfile.ci -t "$UI_IMAGE" .
 
+      - name: Test the backup script
+        run: docker run --rm --network none --entrypoint bash -v "$PWD:/repo:ro" "$UI_IMAGE" /repo/tests/backup.sh /repo/build/assets/backup.sh
+
       - name: Connect VPN clients to both images
         run: python3 tests/stack/stack.py "$RUNNER_TEMP/stack" openvpn-server
