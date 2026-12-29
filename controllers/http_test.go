@@ -432,6 +432,22 @@ func TestLoginErrorIsTranslated(t *testing.T) {
 	}
 }
 
+// The server refuses a revoked certificate at once. A restart only ends a connection that is still open.
+func TestCertificatePageTellsWhenARevocationApplies(t *testing.T) {
+	must(lib.LoadTranslations("../conf/locale"))
+	addUser(t, "revoker", true)
+	admin := loginAs(t, "revoker")
+	for lang, want := range map[string]string{
+		"de": "Ein Widerruf gilt sofort für neue Verbindungen.",
+		"en": "A revocation applies to new connections at once.",
+	} {
+		admin.cookies["lang"] = &http.Cookie{Name: "lang", Value: lang}
+		if !strings.Contains(admin.page("/certificates"), want) {
+			t.Errorf("%s: the page does not show %q", lang, want)
+		}
+	}
+}
+
 func TestStartPageWarnsAboutTheCRL(t *testing.T) {
 	serverFiles(t, nil)
 	path := filepath.Join(state.GlobalCfg.OVConfigPath, "pki", "crl.pem")

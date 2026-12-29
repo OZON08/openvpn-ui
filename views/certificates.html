@@ -352,7 +352,7 @@
   </div>
   <!-- /.box-header -->
   <div class="card-body">
-    <span id="helpBlock" class="text-muted">{{t $.Lang "If you are revoking Certificate, don't forget to restart OpenVPN Server to disconnect all active client sessions and make revocation to take the effect."}}<br/></span><br>
+    <span id="helpBlock" class="text-muted">{{t $.Lang "A revocation applies to new connections at once. A restart is only needed to end a connection that is still open. It interrupts all clients for a moment."}}<br/></span><br>
     <a href="javascript:$.MyAPP.Restart('SIGUSR1')"  class="btn btn-warning btn-primary" style="width: 145px;" title="{{t $.Lang "Conditional Restart (SIGUSR1)"}}">{{t $.Lang "Restart Server"}}</a>
     &nbsp; {{t $.Lang "OpenVPN Server Conditional Restart to reinitiate all active client sessions."}} <br><br>
     <form method="post" action="{{urlfor "CertificatesController.Restart"}}" class="d-inline">{{.xsrfdata}}<button type="submit" class="btn btn-danger btn-primary" style="width: 145px;" title="{{t $.Lang "Restart OpenVPN container"}}">{{t $.Lang "Restart Container"}}</button></form> 

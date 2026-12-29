@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Screen readers and keyboard**: the menu, the buttons that collapse a card, the choice of the language and the tabs of the monitor now tell their name and state. The details in the list of certificates open with the keyboard, and links inside a text are underlined.
 - Long titles on the start page, such as the German ones, were cut off. Now they wrap.
 - The start page waited up to 5 seconds if the signer did not answer. Now it waits at most 2.
+- The page of the certificates said that a revocation needs a restart. In fact the server refuses new connections at once, and a restart only ends a connection that is still open.
 - The buttons that copy the VPN address of a client on the start page did nothing. Now they copy it and say so.
 
 ## [0.13.0] - 2026-12-29
