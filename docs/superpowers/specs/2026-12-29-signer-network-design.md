@@ -1,6 +1,6 @@
 # Design: the signer on a machine of its own
 
-Status: draft, waits for the approval of OZON08
+Status: approved by OZON08 on 2026-12-29, plan in [2026-12-29-signer-network.md](../plans/2026-12-29-signer-network.md)
 
 ## Goal
 
@@ -13,7 +13,15 @@ After this change, the signer can run on another machine in a protected zone. Th
 ## Decided
 
 - Encryption and authentication between UI and signer, for a signer in a protected zone (OZON08, 2026-12-29).
-- 0.13.0 is released first. The Unix socket stays the standard for installations with one host.
+- 0.13.0 is released first.
+- **Both ways are supported equally** (OZON08, 2026-12-29): the Unix socket on one host, and the gate for a machine of its own. Both are documented and part of the stack test. The socket needs no gate, no port and no fingerprints.
+- The project is for everybody, not for one installation. So no address, zone or hypervisor is assumed, and the documentation helps to choose:
+
+| Situation | Way |
+|---|---|
+| one host | socket |
+| a second machine or VM, in a zone that the internet and VPN clients do not reach | gate |
+| no signer | as before, easyrsa signs |
 
 ## Approaches
 
@@ -48,7 +56,7 @@ flowchart LR
     UI ==>|TLS 1.3, both sides<br>show their key| G
 ```
 
-- **Gate:** the same image and program, started as `openvpn-signer gate`. It accepts TLS, checks the key of the UI and passes the request on to the socket. It does not mount `./ca`. Whoever breaks the gate can do what the UI can do, within the limits of the signer, and no more.
+- **Gate:** the same image and program, started as `openvpn-signer gate`. It accepts TLS, checks the key of the UI and passes the request on to the socket. It has a user of its own and does not mount `./ca`. Whoever breaks the gate can do what the UI can do, within the limits of the signer, and no more.
 - **Signer:** unchanged, still `network_mode: none`.
 - **UI:** `signer.Client` gets a second way to connect. Everything above it stays as it is.
 
@@ -56,7 +64,7 @@ flowchart LR
 
 Each side has a key pair of its own (Ed25519) and knows the SHA-256 fingerprint of the other public key, as with SSH and WireGuard.
 
-- The gate creates its key at the first start in `./gate`, the UI in `./signer`, both with mode 0600. The private keys never leave their machine.
+- The gate creates its key at the first start in `./gate`, the UI in `./db/signer.key`, both with mode 0600. So the UI needs no new mount, and its backup has the key. The private keys never leave their machine.
 - Fingerprints are not secret. The administrator copies each one to the other side:
 
 | Setting | Where | Example |
@@ -67,7 +75,7 @@ Each side has a key pair of its own (Ed25519) and knows the SHA-256 fingerprint 
 
 - The start page shows administrators the fingerprint of the UI, and `openvpn-signer gate fingerprint` prints the one of the gate.
 - **Nothing runs out.** Only the key counts, not the dates of the certificate around it. To change a key, a setting takes two fingerprints for a while.
-- **Without a fingerprint there is no connection.** Neither side accepts an unknown key at the first contact. Both settings, or none: `SIGNER_ADDRESS` together with `SIGNER_SOCKET`, or without `SIGNER_PIN`, is an error at the start.
+- **Without a fingerprint there is no connection.** Neither side accepts an unknown key at the first contact. `SIGNER_ADDRESS` together with `SIGNER_SOCKET`, or without a valid `SIGNER_PIN`, is a wrong setting: the start page names it, and nothing is signed. The UI never falls back to easyrsa then. The gate does not start without `GATE_CLIENT_PIN`, but prints its own fingerprint.
 - TLS 1.3 only. The check happens in the handshake, before the gate reads any request. Connections and their time are limited, so that silent ones do not block it.
 
 ## Two clocks
@@ -129,7 +137,6 @@ In throwaway containers and a small Go program on 2026-12-29:
 - Update from 0.13 with a socket: nothing changes. Move to the gate and back.
 - BITV: the new messages and fingerprints in English and German, both themes, readable by a screen reader and easy to copy.
 
-## Open questions for OZON08
+## Answers of OZON08
 
-1. Is there a machine or VM of its own for the protected zone, and does it run on the same hypervisor as the VPN host? With only one host, the socket of 0.13 is enough.
-2. Can the machine of the signer get updates, directly or through a proxy? Otherwise images have to be copied there.
+- There is a machine of its own for the protected zone, and it can load updates. The images come from Docker Hub as on the VPN host. An installation without internet in the zone is possible with `docker save` and `docker load`, and the documentation says that such a machine gets updates only by hand.
