@@ -1,0 +1,52 @@
+# For a machine of its own in a protected zone. It keeps the CA key, while OpenVPN and OpenVPN UI run on another one.
+# Read "CA key on another machine" in the README first. Prepare the directories with:
+#   sudo install -d -o 61196 -g 61195 -m 700 ca && sudo install -d -o 61196 -g 61195 -m 750 signer && sudo install -d -o 61197 -g 61195 -m 700 gate
+services:
+    # Has the key, but no network
+    openvpn-signer:
+        container_name: openvpn-signer
+        image: ozon08/openvpn-ui:0.14
+        entrypoint: ["openvpn-signer"]
+        command: []
+        user: "61196:61195"
+        network_mode: none
+        read_only: true
+        cap_drop: [ALL]
+        security_opt: ["no-new-privileges:true"]
+        # environment:
+        #     - SIGNER_MAX_DAYS=825
+        #     - SIGNER_MAX_PER_DAY=50
+        volumes:
+            - ./ca:/ca
+            - ./signer:/run/signer
+        restart: always
+        healthcheck:
+            test: ["CMD", "openvpn-signer", "status"]
+            interval: 30s
+            timeout: 10s
+            retries: 3
+
+    # Has the network, but not the key
+    openvpn-gate:
+        container_name: openvpn-gate
+        image: ozon08/openvpn-ui:0.14
+        entrypoint: ["openvpn-signer"]
+        command: ["gate"]
+        user: "61197:61195"
+        read_only: true
+        cap_drop: [ALL]
+        security_opt: ["no-new-privileges:true"]
+        environment:
+            # Fingerprint of OpenVPN UI, which its start page shows. Set it in the file .env beside this one.
+            - GATE_CLIENT_PIN=${GATE_CLIENT_PIN:-}
+        ports:
+            - "8443:8443" # only the VPN host may reach it, see the firewall rules in the README
+        volumes:
+            - ./gate:/gate
+            - ./signer:/run/signer:ro
+        restart: always
+        healthcheck:
+            test: ["CMD", "openvpn-signer", "gate", "status"]
+            interval: 30s
+            timeout: 10s
+            retries: 3

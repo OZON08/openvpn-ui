@@ -56,7 +56,10 @@ services:
             # Set a strong token to enable the client-disconnect webhook; must match
             # OPENVPN_UI_HOOK_TOKEN on the openvpn service above.
             - OPENVPN_UI_MONITORING_HOOK_TOKEN=${OPENVPN_UI_MONITORING_HOOK_TOKEN:-}
-            # - SIGNER_SOCKET=/run/signer/signer.sock # with the service openvpn-signer
+            # - SIGNER_SOCKET=/run/signer/signer.sock # with the service openvpn-signer below
+            # Or, from version 0.14 on, with a signer on another machine, see docker-compose.signer.yml:
+            # - SIGNER_ADDRESS=10.0.50.10:8443
+            # - SIGNER_PIN=${SIGNER_PIN:-}
             # - OPENVPN_UI_MONITORING_ENABLED=true
             # - OPENVPN_UI_MONITORING_SCRAPE_INTERVAL_S=60
             # - OPENVPN_UI_MONITORING_SAMPLE_RETENTION_DAYS=30

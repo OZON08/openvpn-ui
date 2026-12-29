@@ -47,7 +47,7 @@ flowchart LR
         V --- P
     end
     subgraph zone[Machine in the protected zone]
-        G[openvpn-signer-gate<br>one port, no CA key]
+        G[openvpn-gate<br>one port, no CA key]
         S[openvpn-signer<br>no network]
         CA[(./ca<br>CA key, ledger)]
         G -->|Unix socket| S

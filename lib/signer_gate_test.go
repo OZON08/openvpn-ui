@@ -203,3 +203,32 @@ func TestClockOff(t *testing.T) {
 		t.Error("a signer of 0.13 does not tell its time")
 	}
 }
+
+// Before the signer on the other machine works, its administrator may still need the key in the PKI.
+func TestKeyMayStayUntilTheOtherMachineSigns(t *testing.T) {
+	s := newSigner(t)
+	state.GlobalCfg.EasyRSAPath = s.dir
+	s.write("pki/private/ca.key", "key")
+	signerSettings(t, map[string]string{"SignerAddress": "127.0.0.1:1"})
+	if state := ReadSigner(); state.KeyLeft {
+		t.Error("too early: settings")
+	}
+	s.must(web.AppConfig.Set("SignerPin", identity(t).Pin.String()))
+	if state := ReadSigner(); state.KeyLeft {
+		t.Error("too early: no answer")
+	}
+	own, err := signerIdentity()
+	s.must(err)
+	gate := identity(t)
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	s.must(err)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- signer.ServeGate(ctx, listener, s.Socket, gate, []signer.Pin{own.Pin}) }()
+	t.Cleanup(func() { cancel(); <-done })
+	s.must(web.AppConfig.Set("SignerAddress", listener.Addr().String()))
+	s.must(web.AppConfig.Set("SignerPin", gate.Pin.String()))
+	if state := ReadSigner(); !state.KeyLeft || state.Down || state.NotAccepted {
+		t.Errorf("no warning: %+v", state)
+	}
+}

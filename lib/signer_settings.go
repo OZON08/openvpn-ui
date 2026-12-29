@@ -104,7 +104,9 @@ func ReadSigner() *SignerState {
 		return nil
 	}
 	_, keyErr := os.Stat(pkiPath("private", "ca.key"))
-	state := &SignerState{Remote: signerSetting("SignerSocket") == "", KeyLeft: !errors.Is(keyErr, fs.ErrNotExist)}
+	keyLeft := !errors.Is(keyErr, fs.ErrNotExist)
+	state := &SignerState{Remote: signerSetting("SignerSocket") == ""}
+	state.KeyLeft = keyLeft && !state.Remote // the other machine may still need to import it
 	if state.Remote {
 		if own, err := signerIdentity(); err == nil {
 			state.OwnPin = own.Pin.String()
@@ -126,6 +128,7 @@ func ReadSigner() *SignerState {
 	case err != nil:
 		state.Down = true
 	default:
+		state.KeyLeft = keyLeft
 		state.ClockOff = clockOff(status.Time, time.Now())
 	}
 	return state

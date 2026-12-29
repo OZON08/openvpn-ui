@@ -102,7 +102,7 @@ func TestGateForwardsOnlyFourRequests(t *testing.T) {
 
 func TestGateWithoutSigner(t *testing.T) {
 	ui, _ := serveGate(t, "/nowhere/s.sock")
-	if _, err := ui.CRL(); !errors.Is(err, ErrUnavailable) || errors.Is(err, ErrNotAccepted) {
+	if _, err := ui.CRL(); !errors.Is(err, ErrUnavailable) || errors.Is(err, ErrNotAccepted) || err.Error() != "the signer does not answer behind the gate" {
 		t.Errorf("%v", err)
 	}
 }

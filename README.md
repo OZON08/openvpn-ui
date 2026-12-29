@@ -27,7 +27,7 @@ Quick to deploy and easy to use, makes work with small OpenVPN environments a br
 * Client can have secret **passphrase** and **static IP** assigned during client certificate generation
 * [IP ranges](#ip-ranges) with names, for example for family, devices and guests, to pick a free static IP from. The static IP of a client can be changed later
 * [Access rights for each range](#access-rights-of-a-range): home network and internet, only the home network, or only the internet
-* The key of the certificate authority can lie in [a container of its own](#ca-key-in-a-container-of-its-own) without a network, where the web interface cannot read it
+* The key of the certificate authority can lie in [a container of its own](#ca-key-in-a-container-of-its-own) without a network, where the web interface cannot read it, or [on another machine](#ca-key-on-another-machine)
 * Two factor authentication (**[2FA/MFA](https://github.com/OZON08/openvpn-ui#two-factor-authentication-2fa)**) support for VPN connections
 * [Two-factor authentication for the login to the UI](#two-factor-authentication-for-the-login), with an authenticator app or codes by email, optional or required for all users
 * **Change predefined EasyRSA vars** including certificates and CRL expiration time
@@ -686,9 +686,25 @@ In the process of installation these vars will be copied to container volume `/e
 docker exec openvpn openssl crl -in /etc/openvpn/pki/crl.pem -noout -nextupdate
 ```
 
+### Where the CA key lies
+
+Whoever has the key of the certificate authority (CA) can create valid certificates for your VPN at any time. There are three ways to keep it. All three are supported and tested, and you can change between them without new certificates for your clients.
+
+| | 1. In the PKI | 2. In a container of its own | 3. On another machine |
+|---|---|---|---|
+| **Setup** | none, this is the default | two directories, one more container | a second machine or VM, two containers, one open port |
+| **Who signs** | easyrsa in OpenVPN UI, with `pki/private/ca.key` | `openvpn-signer` on the same host, over a Unix socket | `openvpn-signer` in a protected zone, over TLS |
+| **Somebody takes over OpenVPN UI** | key is lost | key is safe | key is safe |
+| **Somebody becomes root on the VPN host** | key is lost | key is lost | key is safe |
+| **Suits** | a network at home, or trying it out | everybody with one host | a VPN host that the internet reaches, and a zone that it does not reach |
+| **Settings of OpenVPN UI** | none | `SIGNER_SOCKET` | `SIGNER_ADDRESS`, `SIGNER_PIN` |
+| **Read on** | | [Container of its own](#ca-key-in-a-container-of-its-own) | [Another machine](#ca-key-on-another-machine) |
+
+"Key is safe" does not mean that nothing happens: whoever controls OpenVPN UI can ask the signer for certificates, but only within its rules, and only until you stop it.
+
 ### CA key in a container of its own
 
-Whoever has the key of the certificate authority (CA) can create valid certificates for your VPN at any time. By default it lies in `pki/private/ca.key`, where OpenVPN UI reads it to sign certificates. The optional container `openvpn-signer` keeps it instead:
+This is way 2. The optional container `openvpn-signer` keeps the key instead of the PKI:
 
 ```mermaid
 flowchart LR
@@ -764,6 +780,101 @@ sudo cat pki/reqs/server.req | docker exec -i openvpn-signer openvpn-signer sign
 3. Stop the container with `docker compose stop openvpn-signer`.
 
 Certificates and revocations of the signer stay in force. To use the signer again later, keep the directory `./ca`: OpenVPN UI hands over the revocations of the meantime. New certificates of the meantime work too.
+
+### CA key on another machine
+
+This is way 3, from version 0.14 on. The signer runs on a machine that neither the internet nor VPN clients reach. It has the same rules as [on one host](#ca-key-in-a-container-of-its-own). A second container, `openvpn-gate`, accepts the connection of OpenVPN UI:
+
+```mermaid
+flowchart LR
+    subgraph vpn[VPN host, reachable from the internet]
+        UI[openvpn-ui<br>no CA key]
+        V[openvpn<br>VPN server]
+        P[(./pki<br>certificates, revocation list)]
+        UI --- P
+        V --- P
+    end
+    subgraph zone[Machine in the protected zone]
+        G[openvpn-gate<br>port 8443, no CA key]
+        S[openvpn-signer<br>no network]
+        CA[(./ca<br>CA key, record)]
+        G -->|Unix socket| S
+        S --- CA
+    end
+    UI ==>|"TLS 1.3, both sides<br>show their key"| G
+```
+
+OpenVPN UI and the gate each create a key of their own and know the fingerprint of the other one, as with SSH. They accept nobody else, not even at the first contact. These keys never run out. Fingerprints are not secret.
+
+**What it does not protect against:** as long as somebody controls OpenVPN UI or the VPN host, they can ask for certificates within the limits of the signer. To end that, run `docker compose stop openvpn-gate` on the other machine. Two virtual machines on the same hypervisor do not protect you from somebody who controls the hypervisor.
+
+#### Set up the machine of the signer
+
+`10.0.50.10` stands for the address of the machine of the signer. Your certificates, `.ovpn` files and `server.conf` stay as they are, and the VPN keeps running. From step 2 to step 6, OpenVPN UI cannot create, renew or revoke certificates.
+
+1. Make a [backup](#backup), and update `openvpn-ui` to version 0.14 or later.
+2. **VPN host:** in `docker-compose.yml`, add both settings to the service `openvpn-ui`. If you have used the signer on this host, remove `SIGNER_SOCKET` and the service `openvpn-signer`, and stop it with `docker rm -f openvpn-signer`. **It must never start again**, because two signers with the same key do not know the revocations of each other.
+   ```yaml
+   - SIGNER_ADDRESS=10.0.50.10:8443
+   - SIGNER_PIN=${SIGNER_PIN:-}
+   ```
+   Run `docker compose up -d openvpn-ui`. The start page now says that `SIGNER_PIN` is missing. At the bottom, it shows the fingerprint of OpenVPN UI, which you need in the next step.
+3. **Machine of the signer:** in a new directory, store [`docs/docker-compose.signer.yml`](docs/docker-compose.signer.yml) as `docker-compose.yml`, create the directories, and enter the fingerprint of OpenVPN UI:
+   ```shell
+   sudo install -d -o 61196 -g 61195 -m 700 ca
+   sudo install -d -o 61196 -g 61195 -m 750 signer
+   sudo install -d -o 61197 -g 61195 -m 700 gate
+   echo "GATE_CLIENT_PIN=sha256:..." > .env
+   ```
+4. Bring the authority there, over a way that you trust. The archive contains the CA key, so delete it on every machine afterwards.
+   - **You have used the signer on the VPN host:** pack its directory with `sudo tar --numeric-owner -czf authority.tar.gz ca`, and unpack it on the machine of the signer beside `docker-compose.yml` with `sudo tar --numeric-owner -xzpf authority.tar.gz`.
+   - **The key is still in the PKI:** run `docker compose restart openvpn-ui`, wait until it answers, and pack `pki` instead of `ca` with the same commands. After unpacking, import it. Then delete this copy of `pki` on the machine of the signer:
+     ```shell
+     docker compose run --rm -v ./pki:/import:ro openvpn-signer import /import
+     ```
+5. Start both containers and show the fingerprint of the gate:
+   ```shell
+   docker compose up -d
+   docker compose exec openvpn-gate openvpn-signer gate fingerprint
+   ```
+6. **VPN host:** enter this fingerprint as `SIGNER_PIN=sha256:...` in the file `.env`, and run `docker compose up -d openvpn-ui`. The start page now shows "CA key: on another machine" and no error.
+   <img src="https://github.com/OZON08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-SignerRemote.png" alt="Start page with the CA key on another machine and the fingerprint of OpenVPN UI" width="1000" border="1" />
+
+7. Move `ca` and `pki/private/ca.key`, whichever is left on the VPN host, to a safe place **outside of both machines**. Check that you can read it there before you remove it here. Older backups contain the key as well.
+8. Set the firewall, see below, and back up `ca` and `gate` of the machine of the signer from now on.
+
+#### Firewall
+
+| From | To | |
+|---|---|---|
+| VPN host | machine of the signer, TCP port 8443 | allow |
+| everything else, also VPN clients | machine of the signer | block |
+| machine of the signer | VPN host and your other networks | block |
+| machine of the signer | internet | only for updates and time |
+
+Set these rules in the firewall between the zones, not only on the machine: Docker opens published ports past tools such as `ufw`.
+
+VPN clients can look like the VPN host to that firewall, because the server hides them behind its own address. So add this line to `fw-rules.sh` of the VPN server, and restart the container `openvpn` once. This interrupts all clients for a moment:
+
+```shell
+iptables -I FORWARD -i tun0 -d 10.0.50.10 -j DROP
+```
+
+If the line is missing, the gate still refuses every client, because it does not know their keys.
+
+#### Good to know
+
+- **The other machine is not reachable:** clients still connect. The revocation list is valid for 180 days and renewed after 90, so there is plenty of time. Certificates can only be created, renewed or revoked when the connection is back.
+- **Clocks:** let both machines get their time from a time server. The start page warns from a difference of one minute on. Certificates and revocation lists begin one hour earlier, so small differences do no harm. A list that would be invalid on the VPN host is not used.
+- **Updates:** update one machine after the other. OpenVPN UI and signer work together if they are not more than one minor version apart.
+- **Machine without internet:** load the image on another one, and bring it over with `docker save ozon08/openvpn-ui:0.14 | gzip > image.tar.gz` and `docker load < image.tar.gz`. Such a machine only gets security fixes if you repeat this.
+- **Another fingerprint:** if the start page reports one, run the command of step 5 again. If it shows a different one than the start page, somebody else answers.
+- **Change a key:** delete `db/signer.key` on the VPN host or `gate/tls.key` on the machine of the signer, restart the container, and enter the new fingerprint on the other side. `SIGNER_PIN` and `GATE_CLIENT_PIN` also take two fingerprints with a comma between them.
+- **Certificate of the server:** copy `pki/reqs/server.req` to the machine of the signer, and sign it there. Check the new file before you replace `pki/issued/server.crt` on the VPN host:
+  ```shell
+  docker exec -i openvpn-signer openvpn-signer sign-server < server.req > server-new.crt
+  ```
+- **Back to one host:** stop both containers on the machine of the signer, and bring `ca` back with the commands of step 4. Then go on with step 3 of [Set up the signer](#set-up-the-signer), without the import. To return to easyrsa, follow [Back to signing without the signer](#back-to-signing-without-the-signer), and remove `SIGNER_ADDRESS` and `SIGNER_PIN` instead of `SIGNER_SOCKET`.
 
 ### Network configuration
 

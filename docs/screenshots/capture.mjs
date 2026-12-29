@@ -2,10 +2,10 @@
 // Runs a headless Chromium, logs in with the creds in the env, walks the UI
 // and writes PNGs to docs/images (filenames match the README references).
 // It only opens pages and dialogs and never sends a form except the login.
-// The pictures need the clients of demo.py, which starts this script three times:
+// The pictures need the clients of demo.py, which starts this script four times:
 // UI_SECOND=1 takes the pictures of the two factor mode and of the monitor,
 // which needs up to two minutes to show the clients. UI_SECOND=2 takes the ones
-// with a signer. Otherwise it takes all others.
+// with a signer, UI_SECOND=3 the one with a signer on another machine. Otherwise it takes all others.
 //
 // Usage (from docs/screenshots/):
 //   npm install
@@ -92,6 +92,7 @@ const views = [
   { file: '2FA-Cert-Create', path: '/certificates', second: true,
     open: openDialog('#modal-default', { Name: 'Cheshire-Cat', TFAName: 'cheshire-cat@example.org' }) },
   { file: 'Signer', path: '/dangerzone', second: 2 },
+  { file: 'SignerRemote', path: '/', second: 3, mark: ['.info-box:has(.fingerprint)'] },
   { file: '2FA-Cert-details', path: '/certificates', second: true, open: openDialog('#Alice-modal') },
 ];
 

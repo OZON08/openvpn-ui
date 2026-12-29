@@ -66,7 +66,7 @@ func forward(signer *http.Client, w http.ResponseWriter, r *http.Request) {
 	result, err := signer.Do(ask)
 	if err != nil {
 		log.Printf("%s: %v", r.Pattern, err)
-		answer(w, http.StatusServiceUnavailable, message{Error: "the signer behind the gate does not answer"})
+		answer(w, http.StatusServiceUnavailable, message{Error: ErrUnavailable.Error() + " behind the gate"})
 		return
 	}
 	defer func() { _ = result.Body.Close() }()
