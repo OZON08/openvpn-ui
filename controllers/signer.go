@@ -10,7 +10,12 @@ import (
 
 // signerError explains what the signer answered. Other errors get the text otherwise.
 func (c *BaseController) signerError(err error, otherwise string) string {
+	var foreign *signer.WrongPinError
 	switch {
+	case errors.Is(err, lib.ErrSignerSetting), errors.Is(err, signer.ErrNotAccepted), errors.As(err, &foreign):
+		return c.T("OpenVPN UI cannot use the signer. The start page shows the reason.")
+	case errors.Is(err, lib.ErrClock):
+		return c.T("The clocks of this server and of the signer differ too much. Set both by a time server and try again.")
 	case errors.Is(err, signer.ErrUnavailable):
 		return c.T("The signer does not answer. Check the container openvpn-signer.")
 	case errors.Is(err, signer.ErrLimit):

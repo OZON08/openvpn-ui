@@ -18,7 +18,6 @@ import (
 
 	"github.com/OZON08/openvpn-ui/lib/signer"
 	"github.com/OZON08/openvpn-ui/state"
-	"github.com/beego/beego/v2/server/web"
 )
 
 // ErrKeepsAuthority refuses actions that would need the key, or would replace an authority that the signer keeps.
@@ -43,37 +42,6 @@ type EasyRSAAuthority struct{}
 type SignerAuthority struct {
 	signer.Client
 	now func() time.Time // for tests, otherwise nil
-}
-
-func signerSocket() string {
-	return strings.TrimSpace(web.AppConfig.DefaultString("SignerSocket", ""))
-}
-
-// UsesSigner reports whether the key is kept in a container of its own.
-func UsesSigner() bool { return signerSocket() != "" }
-
-// SignerState is what administrators see on the start page.
-type SignerState struct {
-	Down    bool
-	KeyLeft bool // the UI can still read a copy of the key
-}
-
-// ReadSigner returns nil without a signer.
-func ReadSigner() *SignerState {
-	if !UsesSigner() {
-		return nil
-	}
-	_, statusErr := signer.Client{Socket: signerSocket()}.Status()
-	_, keyErr := os.Stat(pkiPath("private", "ca.key"))
-	return &SignerState{Down: statusErr != nil, KeyLeft: !errors.Is(keyErr, fs.ErrNotExist)}
-}
-
-// CurrentAuthority follows the setting SIGNER_SOCKET.
-func CurrentAuthority() Authority {
-	if UsesSigner() {
-		return SignerAuthority{Client: signer.Client{Socket: signerSocket()}}
-	}
-	return EasyRSAAuthority{}
 }
 
 func (EasyRSAAuthority) Issue(_, _ string, script func(string) error) error { return script("") }

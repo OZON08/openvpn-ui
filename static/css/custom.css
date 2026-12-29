@@ -19,3 +19,8 @@
   white-space: initial;
   display: block;
 }
+
+.fingerprint{
+  font-family:monospace;
+  overflow-wrap:anywhere
+}
