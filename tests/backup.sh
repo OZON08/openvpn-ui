@@ -65,6 +65,18 @@ run refused "backup of a missing directory" -b missing backup/none
 run refused "backup, answer no" -b "$DIR" backup/none n
 report "creates nothing" no "$([ -e backup/none ] && echo yes || echo no)"
 
+# A restore makes certificates valid again that were revoked after the backup
+create
+printf 'V\t1\t\tAA\tunknown\t/CN=anna\nR\t1\t2\tBB\tunknown\t/CN=ben\nV\t1\t\tCC\tunknown\t/CN=carl\n' > "$DIR/pki/index.txt"
+run done "backup before a revocation" -b "$DIR" backup
+sed -i '/CN=anna/ s/^V\t1\t/R\t1\t3/' "$DIR/pki/index.txt"
+BEFORE=$(content "$DIR")
+run refused "restore, only one yes" -r "$DIR" backup y
+report "deletes nothing either" "$BEFORE" "$(content "$DIR")"
+report "names the revoked certificate" "AA /CN=anna" "$(sed -n 's/^ *\(AA .*\)/\1/p' output)"
+report "and no other one" 0 "$(grep -c '/CN=ben\|/CN=carl' output)"
+run done "restore, both confirmed" -r "$DIR" backup yy
+
 # Without openvpn-ui, there is no database
 create
 rm "$DIR"/db/* "$DIR/checkpsw.sh"

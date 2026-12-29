@@ -40,6 +40,13 @@ copy_files() { # from, to
     done
 }
 
+# Lists certificates that are revoked now, but not in the backup
+lost_revocations() {
+    [ -f "$SERVER/pki/index.txt" ] && [ -f "$BACKUP/pki/index.txt" ] || return 0
+    awk -F '\t' '$1 != "R" { next } FILENAME == ARGV[1] { known[$4]; next } !($4 in known) { print "  " $4, $6 }' \
+        "$BACKUP/pki/index.txt" "$SERVER/pki/index.txt"
+}
+
 backup() {
     need_directories "$SERVER"
     confirm "Back up \"$SERVER\" to \"$BACKUP\"?"
@@ -62,6 +69,12 @@ backup() {
 restore() {
     need_directories "$BACKUP"
     confirm "Delete the environment in \"$SERVER\" and restore it from \"$BACKUP\"?"
+    LOST=$(lost_revocations)
+    if [ -n "$LOST" ]; then
+        echo "These certificates were revoked after the backup:"
+        echo "$LOST"
+        confirm 'The restore makes them VALID again, revoke them afterwards. Continue?'
+    fi
     for name in "${DIRECTORIES[@]}"; do
         rm -rf "${SERVER:?}/$name"
         cp -Rp "$BACKUP/$name" "$SERVER"

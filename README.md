@@ -617,7 +617,7 @@ docker inspect --format='{{json .Config.Labels}}' ozon08/openvpn-ui:0.13
 ```shell
 sudo ./backup.sh -r ~/openvpn-server backup/openvpn-server-030923-1
 ```
-This **deletes** the current directories, also certificates and revocations that are newer than the backup, and restores the copied ones to `~/openvpn-server`. An existing directory `ca` stays as it is, and so does every file that is not in the backup. The script names them.
+This **deletes** the current directories, also certificates and revocations that are newer than the backup, and restores the copied ones to `~/openvpn-server`. It lists certificates that were revoked since then and asks again, because they become valid. Revoke them after the restore. An existing directory `ca` stays as it is, and so does every file that is not in the backup. The script names them.
 
 > **Note v.0.3**: There was bug in version 0.3 where data.db file were not shared over the volume, so you have to restore it manually: `docker cp backup/data.0.3.db openvpn-ui:/opt/openvpn-ui/data.db`
 
