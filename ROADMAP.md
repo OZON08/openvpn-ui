@@ -54,6 +54,10 @@ accelerate something or propose an alternative.
 
 - [x] **Two-factor authentication for the login to the UI** — authenticator
       app or codes by email, optional or required for all users (issue #47).
+- [x] **IP ranges with access rights** — named ranges for static addresses,
+      and for each one access to the home network, the internet or both.
+- [x] **CA key in a container of its own** — on the same host since v0.13.0.
+      On another machine: built, comes with the next release.
 - [ ] **OpenID Connect** as an additional login (issue #48).
 
 ## Post-1.0 (nice to have)
