@@ -22,8 +22,7 @@
       <div class="card-header">
         <h3 class="card-title"> {{ if eq (printf "%d" $.SettingsC.FuncMode) "1" }}{{t $.Lang "2FA Authorisation is"}} <b style="color: var(--v097-success-text);">{{t $.Lang "Enabled"}}</b></h3>{{else}}<h3 class="card-title"> {{t $.Lang "Client Certificates"}}</h3>{{end}}
         <div class="card-tools">
-          <button type="button" class="btn btn-tool" data-card-widget="collapse">
-          <i class="fa fa-minus"></i></button>
+          {{template "common/collapse.html" $}}
         </div>
       </div> 
 
@@ -57,15 +56,15 @@
                   </td>
                   {{if and (eq .Revocation "") (not .IsExpiring)}}
                     <td>
-                      <i class="fa fa-fw fa-check-circle" style="color: var(--v097-success-text); font-size: 17px;" data-toggle="modal" data-target="#{{ .Details.CN }}-modal"></i>
+                      <i role="img" aria-label="{{t $.Lang "Valid"}}" title="{{t $.Lang "Valid"}}" class="fa fa-fw fa-check-circle" style="color: var(--v097-success-text); font-size: 17px;" data-toggle="modal" data-target="#{{ .Details.CN }}-modal"></i>
                     </td>
                   {{else if and (eq .Revocation "") .IsExpiring}}
                     <td>
-                      <i class="fa fa-fw fa-exclamation-circle" style="color: var(--v097-warning-text); font-size: 17px;" data-toggle="modal" data-target="#{{ .Details.CN }}-modal"></i>
+                      <i role="img" aria-label="{{t $.Lang "Expires soon"}}" title="{{t $.Lang "Expires soon"}}" class="fa fa-fw fa-exclamation-circle" style="color: var(--v097-warning-text); font-size: 17px;" data-toggle="modal" data-target="#{{ .Details.CN }}-modal"></i>
                     </td>
                   {{else}}
                     <td>
-                      <i class="fa fa-fw fa-times-circle" style="color: var(--v097-danger-text); font-size: 17px;" data-toggle="modal" data-target="#{{ .Details.CN }}-modal"></i>
+                      <i role="img" aria-label="{{t $.Lang "Expired or revoked"}}" title="{{t $.Lang "Expired or revoked"}}" class="fa fa-fw fa-times-circle" style="color: var(--v097-danger-text); font-size: 17px;" data-toggle="modal" data-target="#{{ .Details.CN }}-modal"></i>
                     </td>
                   {{end}}
                     <td>
@@ -74,15 +73,15 @@
 
                   {{if and (eq .Revocation "") (not .IsExpiring)}}
                     <td>
-                      <a class="btn btn-success btn-xs" style="font-size: 80%;" data-toggle="modal" data-target="#{{ .Details.CN }}-modal"><b style="font-size: 80%;">{{ dateformat .ExpirationT "2006-01-02 15:04"}}</b></a>
+                      <button type="button" class="btn btn-success btn-xs" style="font-size: 80%;" data-toggle="modal" data-target="#{{ .Details.CN }}-modal"><b style="font-size: 80%;">{{ dateformat .ExpirationT "2006-01-02 15:04"}}</b></button>
                     </td>
                   {{else if and (eq .Revocation "") .IsExpiring}}
                     <td>
-                      <a class="btn btn-warning btn-xs" style="font-size: 80%;" data-toggle="modal" data-target="#{{ .Details.CN }}-modal"><b style="font-size: 80%;">{{ dateformat .ExpirationT "2006-01-02 15:04"}}</b></a>
+                      <button type="button" class="btn btn-warning btn-xs" style="font-size: 80%;" data-toggle="modal" data-target="#{{ .Details.CN }}-modal"><b style="font-size: 80%;">{{ dateformat .ExpirationT "2006-01-02 15:04"}}</b></button>
                     </td>
                   {{else}}
                     <td>
-                      <a class="btn btn-danger btn-xs" style="font-size: 80%;" data-toggle="modal" data-target="#{{ .Details.CN }}-modal"><b style="font-size: 80%;">{{ dateformat .ExpirationT "2006-01-02 15:04"}}</b></a>
+                      <button type="button" class="btn btn-danger btn-xs" style="font-size: 80%;" data-toggle="modal" data-target="#{{ .Details.CN }}-modal"><b style="font-size: 80%;">{{ dateformat .ExpirationT "2006-01-02 15:04"}}</b></button>
                     </td>
                   {{end}}
 
@@ -90,7 +89,7 @@
                     <td></td>
                   {{else}}
                     <td>
-                      <a class="btn btn-danger btn-xs" style="font-size: 80%;" data-toggle="modal" data-target="#{{ .Details.CN }}-modal"><b style="font-size: 80%;">{{ dateformat .RevocationT "2006-01-02 15:04"}}</b></a>
+                      <button type="button" class="btn btn-danger btn-xs" style="font-size: 80%;" data-toggle="modal" data-target="#{{ .Details.CN }}-modal"><b style="font-size: 80%;">{{ dateformat .RevocationT "2006-01-02 15:04"}}</b></button>
                     </td>
                   {{end}}
                     <!--td>
@@ -98,18 +97,18 @@
                     </td-->
                   {{if and (eq .Revocation "") (not .IsExpiring)}}
                     <td>
-                      <a class="btn btn-success btn-xs" style="font-size: 80%;" data-toggle="modal" data-target="#{{ .Details.CN }}-modal"><b style="font-size: 80%;">{{ .Details.CN }}</b></a>
-                      <a class="btn btn-success btn-xs" style="font-size: 80%;" data-toggle="modal" data-target="#{{ .Details.CN }}-modal"><b style="font-size: 80%;">{{ .Details.Email }}</b></a>
+                      <button type="button" class="btn btn-success btn-xs" style="font-size: 80%;" data-toggle="modal" data-target="#{{ .Details.CN }}-modal"><b style="font-size: 80%;">{{ .Details.CN }}</b></button>
+                      {{if .Details.Email}}<button type="button" class="btn btn-success btn-xs" style="font-size: 80%;" data-toggle="modal" data-target="#{{ .Details.CN }}-modal"><b style="font-size: 80%;">{{ .Details.Email }}</b></button>{{end}}
                     </td>
                   {{else if and (eq .Revocation "") .IsExpiring}}
                     <td>
-                      <a class="btn btn-warning btn-xs" style="font-size: 80%;" data-toggle="modal" data-target="#{{ .Details.CN }}-modal"><b style="font-size: 80%;">{{ .Details.CN }}</b></a>
-                      <a class="btn btn-warning btn-xs" style="font-size: 80%;" data-toggle="modal" data-target="#{{ .Details.CN }}-modal"><b style="font-size: 80%;">{{ .Details.Email }}</b></a>
+                      <button type="button" class="btn btn-warning btn-xs" style="font-size: 80%;" data-toggle="modal" data-target="#{{ .Details.CN }}-modal"><b style="font-size: 80%;">{{ .Details.CN }}</b></button>
+                      {{if .Details.Email}}<button type="button" class="btn btn-warning btn-xs" style="font-size: 80%;" data-toggle="modal" data-target="#{{ .Details.CN }}-modal"><b style="font-size: 80%;">{{ .Details.Email }}</b></button>{{end}}
                     </td>
                   {{else}}
                     <td>
-                      <a class="btn btn-danger btn-xs" style="font-size: 80%;" data-toggle="modal" data-target="#{{ .Details.CN }}-modal"><b style="font-size: 80%;">{{ .Details.CN }}</b></a>
-                      <a class="btn btn-danger btn-xs" style="font-size: 80%;" data-toggle="modal" data-target="#{{ .Details.CN }}-modal"><b style="font-size: 80%;">{{ .Details.Email }}</b></a>
+                      <button type="button" class="btn btn-danger btn-xs" style="font-size: 80%;" data-toggle="modal" data-target="#{{ .Details.CN }}-modal"><b style="font-size: 80%;">{{ .Details.CN }}</b></button>
+                      {{if .Details.Email}}<button type="button" class="btn btn-danger btn-xs" style="font-size: 80%;" data-toggle="modal" data-target="#{{ .Details.CN }}-modal"><b style="font-size: 80%;">{{ .Details.Email }}</b></button>{{end}}
                     </td>
                   {{end}}
                   <td class="align-middle">
@@ -166,7 +165,7 @@
                         <dt class="copy-details">{{t $.Lang "Serial:"}} </dt>
                         <dd class="copy-details"><span id="helpBlock" class="text-muted">{{ .Serial }}</span></dd>
                         <dt class="copy-details">{{t $.Lang "Registered e-mail:"}} </dt>
-                        <dd class="copy-details reg-email"><a href="mailto:{{ .Details.Email }}">{{ .Details.Email }}</a></dd>
+                        <dd class="copy-details reg-email"><a href="mailto:{{ .Details.Email }}"{{if not .Details.Email}} hidden{{end}}>{{ .Details.Email }}</a></dd>
                         <dt class="copy-details">{{t $.Lang "Registered Country:"}} </dt>
                         <dd class="copy-details"><span id="helpBlock" class="text-muted">{{ .Details.Country }}</span></dd>
                         <dt class="copy-details">{{t $.Lang "Registered State/Region:"}} </dt>
@@ -224,8 +223,7 @@
       <div class="card-header with-border">
         <h3 class="card-title">{{t $.Lang "Create New Client Certificate"}}</h3>
         <div class="pull-left card-tools">
-          <button type="button" class="btn btn-tool" data-card-widget="collapse">
-          <i class="fa fa-minus"></i></button>
+          {{template "common/collapse.html" $}}
         </div>
       </div>
         <!-- /.box-header -->
@@ -349,8 +347,7 @@
   <div class="card-header with-border">
     <h3 class="card-title">{{t $.Lang "OpenVPN Server Control"}}</h3>
     <div class="pull-left card-tools">
-      <button type="button" class="btn btn-tool" data-card-widget="collapse">
-      <i class="fa fa-minus"></i></button>
+      {{template "common/collapse.html" $}}
     </div>
   </div>
   <!-- /.box-header -->

@@ -217,3 +217,18 @@ func TestGateCommand(t *testing.T) {
 		}
 	}
 }
+
+// The start page waits for the state, so a machine that takes connections but stays silent must not hold it up.
+func TestStatusDoesNotWaitLong(t *testing.T) {
+	socket := filepath.Join(t.TempDir(), "s.sock")
+	listener, err := net.Listen("unix", socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = listener.Close() }()
+	begin := time.Now()
+	_, err = Client{Socket: socket}.Status()
+	if waited := time.Since(begin); !errors.Is(err, ErrUnavailable) || waited > 3*time.Second {
+		t.Errorf("%v after %v", err, waited)
+	}
+}

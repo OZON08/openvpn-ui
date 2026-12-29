@@ -201,7 +201,7 @@ body.dark-mode .brand-image { filter: invert(1); box-shadow: none !important; }
   min-height: 112px;
 }
 .small-box > .inner { padding: 16px 18px !important; }
-.small-box > .inner h3 { font-size: 22px !important; font-weight: 700 !important; margin: 0 0 6px !important; color: #fff !important; letter-spacing: -0.02em; }
+.small-box > .inner h3 { font-size: 22px !important; font-weight: 700 !important; margin: 0 0 6px !important; color: #fff !important; letter-spacing: -0.02em; white-space: normal !important; overflow-wrap: break-word; hyphens: auto; }
 .small-box .info-box-text { font-size: 12px !important; color: #fff !important; }
 .small-box .card-body { color: #fff !important; }
 .small-box .info-box-number, .small-box .info-box-number2 { color: #fff !important; font-weight: 600; }
@@ -343,6 +343,7 @@ body.login-page { background: var(--v097-bg) !important; }
   padding: 12px 18px !important;
 }
 .main-footer a { color: var(--v097-accent-text) !important; }
+.main-footer a, .content p > a:not(.btn) { text-decoration: underline; }
 
 /* ---------- Version badge ---------- */
 .v097-version-badge {

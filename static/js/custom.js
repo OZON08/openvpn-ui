@@ -46,6 +46,11 @@ $('.lang-btn').on('click', function () {
   location.reload();
 });
 
+// Tell screen readers whether the content of a card is visible
+$('.card').on('collapsed.lte.cardwidget expanded.lte.cardwidget', function (event) {
+  $(this).find('[data-card-widget="collapse"]').attr('aria-expanded', event.type === 'expanded');
+});
+
 // Copy modal content to clipboard
 $('.copy-modal-data-btn').on('click', function () {
 var $modal = $(this).closest('.modal');

@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **`backup.sh` left out `server.conf` and `.env`**, so a restore did not bring back all settings and passwords. Please take the current script and make a new backup. The script now also refuses to restore from an incomplete backup, before it deletes anything, asks again if a restore would make revoked certificates valid, saves the PKI of a server without OpenVPN UI, copes with blanks in paths, and creates backups that only their owner can open.
+- **Screen readers and keyboard**: the menu, the buttons that collapse a card, the choice of the language and the tabs of the monitor now tell their name and state. The details in the list of certificates open with the keyboard, and links inside a text are underlined.
+- Long titles on the start page, such as the German ones, were cut off. Now they wrap.
+- The start page waited up to 5 seconds if the signer did not answer. Now it waits at most 2.
 - The buttons that copy the VPN address of a client on the start page did nothing. Now they copy it and say so.
 
 ## [0.13.0] - 2026-12-29
