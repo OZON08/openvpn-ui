@@ -19,6 +19,8 @@ OpenVPN server web administration interface — quick to deploy, easy to use.
 - Generate, download, renew, revoke, delete and view client certificates
 - Client **passphrase** and **static IP**, picked from named **IP ranges** and changeable later
 - Two-factor authentication (**2FA/MFA**) for VPN connections and for the login to the UI (authenticator app or email)
+- The CA key can lie in a container of its own without a network, where the web interface cannot read it
+- Access rights for each IP range: home network, internet, or both
 - Change EasyRSA vars including certificate and CRL expiration time
 - Maintain EasyRSA PKI infrastructure (init, build-ca, gen-dh, build-crl, gen-ta, revoke)
 - Change OpenVPN Server configuration via web interface
@@ -69,8 +71,6 @@ OpenVPN server web administration interface — quick to deploy, easy to use.
 
 ```yaml
 ---
-version: "3.5"
-
 services:
   openvpn:
     container_name: openvpn
@@ -152,6 +152,9 @@ docker run \
 |----------|-------------|
 | `OPENVPN_ADMIN_USERNAME` | Admin username (set on first start) |
 | `OPENVPN_ADMIN_PASSWORD` | Admin password — min 12 characters (set on first start) |
+| `OPENVPN_MI_GID` | Group with access to the management socket, same value as on `openvpn` (default: 61194) |
+| `OPENVPN_UI_TRUSTED_PROXIES` | Addresses or networks of your reverse proxies, needed behind nginx, Traefik or Caddy (optional) |
+| `SIGNER_SOCKET` | Socket of the container that keeps the CA key (optional) |
 | `GOOGLE_CLIENT_ID` | Google OAuth 2.0 client ID (optional) |
 | `GOOGLE_CLIENT_SECRET` | Google OAuth 2.0 client secret (optional) |
 | `GOOGLE_REDIRECT_URL` | Google OAuth 2.0 redirect URL (optional) |
