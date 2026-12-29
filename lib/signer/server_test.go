@@ -21,7 +21,7 @@ import (
 // serve starts a signer and returns clients for the web process and for the administrator.
 func serve(t *testing.T) (a *Authority, web, admin Client) {
 	a, dir := newAuthority(t)
-	web, admin = Client{filepath.Join(t.TempDir(), "s.sock")}, Client{filepath.Join(dir, "admin.sock")}
+	web, admin = Client{Socket: filepath.Join(t.TempDir(), "s.sock")}, Client{Socket: filepath.Join(dir, "admin.sock")}
 	ctx, stop := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- Serve(ctx, a, web.Socket, admin.Socket) }()
@@ -163,7 +163,7 @@ func TestUnavailable(t *testing.T) {
 	silent := filepath.Join(t.TempDir(), "s.sock")
 	listener := must(net.Listen("unix", silent))
 	defer func() { _ = listener.Close() }()
-	for name, client := range map[string]Client{"stopped": {"/nowhere/s.sock"}, "silent": {silent}} {
+	for name, client := range map[string]Client{"stopped": {Socket: "/nowhere/s.sock"}, "silent": {Socket: silent}} {
 		start := time.Now()
 		if _, err := client.CRL(); !errors.Is(err, ErrUnavailable) {
 			t.Errorf("%s: %v", name, err)

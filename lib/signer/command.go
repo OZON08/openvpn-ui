@@ -47,13 +47,13 @@ func Main(args []string, env func(string) string, in io.Reader, out, errs io.Wri
 	case command == "sign-server" && len(args) == 1:
 		var csr, cert []byte
 		if csr, err = io.ReadAll(io.LimitReader(in, maxBody)); err == nil {
-			if cert, err = (Client{admin}).SignServer(csr); err == nil {
+			if cert, err = (Client{Socket: admin}).SignServer(csr); err == nil {
 				_, err = out.Write(cert)
 			}
 		}
 	case command == "status" && len(args) == 1:
 		var status Status
-		if status, err = (Client{socket}).Status(); err == nil {
+		if status, err = (Client{Socket: socket}).Status(); err == nil {
 			err = json.NewEncoder(out).Encode(status)
 		}
 	default:
