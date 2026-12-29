@@ -15,7 +15,8 @@ RUN apk upgrade --no-cache \
    && rm -rf /var/cache/apk/* && chmod 755 /usr/share/easy-rsa/* \
    && addgroup -g 61195 openvpn-ui \
    && adduser -D -u 61195 -G openvpn-ui openvpn-ui \
-   && adduser -D -H -s /sbin/nologin -u 61196 -G openvpn-ui openvpn-signer
+   && adduser -D -H -s /sbin/nologin -u 61196 -G openvpn-ui openvpn-signer \
+   && adduser -D -H -s /sbin/nologin -u 61197 -G openvpn-ui openvpn-gate
 
 ADD assets/start.sh /opt/start.sh
 ADD assets/generate_ca_and_server_certs.sh /opt/scripts/generate_ca_and_server_certs.sh

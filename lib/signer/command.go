@@ -9,6 +9,7 @@ import (
 	"io"
 	"io/fs"
 	"log"
+	"net"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -22,6 +23,11 @@ const usage = `usage:
   openvpn-signer import PKI   take over the authority of the directory PKI, which stays unchanged
   openvpn-signer sign-server  sign the request on standard input for a server
   openvpn-signer status       show how the running signer is doing
+
+For a signer on another machine than OpenVPN UI:
+  openvpn-signer gate              pass requests of OpenVPN UI from the network to the signer
+  openvpn-signer gate fingerprint  show the fingerprint for SIGNER_PIN of OpenVPN UI
+  openvpn-signer gate status       show how gate and signer are doing
 `
 
 // Main runs the command and returns the exit code.
@@ -52,10 +58,9 @@ func Main(args []string, env func(string) string, in io.Reader, out, errs io.Wri
 			}
 		}
 	case command == "status" && len(args) == 1:
-		var status Status
-		if status, err = (Client{Socket: socket}).Status(); err == nil {
-			err = json.NewEncoder(out).Encode(status)
-		}
+		err = printStatus(Client{Socket: socket}, out)
+	case command == "gate" && (len(args) == 1 || len(args) == 2 && (args[1] == "fingerprint" || args[1] == "status")):
+		err = gate(append(args, "")[1], socket, env, out)
 	default:
 		_, _ = io.WriteString(errs, usage)
 		return 2
@@ -92,10 +97,56 @@ func run(dir, socket, admin string, env func(string) string) error {
 	if err != nil {
 		return err
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, stop := untilStopped()
 	defer stop()
 	log.Printf("The signer answers on %s, at most %d certificates a day, valid for at most %d days", socket, limits.MaxPerDay, limits.MaxDays)
 	return Serve(ctx, a, socket, admin)
+}
+
+func untilStopped() (context.Context, context.CancelFunc) {
+	return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+}
+
+func printStatus(client Client, out io.Writer) error {
+	status, err := client.Status()
+	if err != nil {
+		return err
+	}
+	return json.NewEncoder(out).Encode(status)
+}
+
+func gate(command, socket string, env func(string) string, out io.Writer) error {
+	own, err := LoadIdentity(filepath.Join(cmp.Or(env("GATE_DIR"), "/gate"), "tls.key"))
+	if err != nil {
+		return err
+	}
+	listen := cmp.Or(env("GATE_LISTEN"), ":8443")
+	switch command {
+	case "fingerprint":
+		_, err := fmt.Fprintln(out, own.Pin)
+		return err
+	case "status":
+		host, port, err := net.SplitHostPort(listen)
+		if err != nil {
+			return fmt.Errorf("GATE_LISTEN: %w", err)
+		}
+		if ip := net.ParseIP(host); host == "" || ip != nil && ip.IsUnspecified() {
+			host = "localhost"
+		}
+		return printStatus(Client{Address: net.JoinHostPort(host, port), Own: own, Pins: []Pin{own.Pin}}, out)
+	}
+	pins, err := ParsePins(env("GATE_CLIENT_PIN"))
+	if err != nil {
+		return fmt.Errorf("GATE_CLIENT_PIN needs the fingerprint that the start page of OpenVPN UI shows: %w. The fingerprint of this gate, for SIGNER_PIN, is %s", err, own.Pin)
+	}
+	listener, err := net.Listen("tcp", listen)
+	if err != nil {
+		return fmt.Errorf("GATE_LISTEN: %w", err)
+	}
+	ctx, stop := untilStopped()
+	defer stop()
+	log.Printf("The gate answers on %s with the fingerprint %s", listener.Addr(), own.Pin)
+	return ServeGate(ctx, listener, socket, own, pins)
 }
 
 // lock makes sure that only one process writes the ledger.

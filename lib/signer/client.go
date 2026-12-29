@@ -102,7 +102,8 @@ func call[T any](c Client, method, path string, request message) (result T, err 
 	if json.Unmarshal(text, &failure) != nil || failure.Error == "" {
 		failure.Error = response.Status
 	}
-	for status, kind := range map[int]error{http.StatusUnprocessableEntity: ErrRefused, http.StatusTooManyRequests: ErrLimit} {
+	for status, kind := range map[int]error{http.StatusUnprocessableEntity: ErrRefused, http.StatusTooManyRequests: ErrLimit,
+		http.StatusServiceUnavailable: ErrUnavailable} {
 		if response.StatusCode == status {
 			return result, fmt.Errorf("%w%s", kind, strings.TrimPrefix(failure.Error, kind.Error()))
 		}

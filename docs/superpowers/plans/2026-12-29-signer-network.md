@@ -6,7 +6,7 @@
 
 **Architecture:** `openvpn-signer gate` accepts TLS 1.3, checks the pinned key of the UI and passes requests to the Unix socket of the signer, which stays without a network. In the UI, `signer.Client` connects by socket or by TLS, and nothing above it knows the difference.
 
-**Tech Stack:** Go 1.27 standard library (`crypto/tls`, `crypto/ed25519`, `net/http/httputil`), Beego only in the UI, Docker Compose, Python stack test.
+**Tech Stack:** Go 1.27 standard library (`crypto/tls`, `crypto/ed25519`), Beego only in the UI, Docker Compose, Python stack test.
 
 **Spec:** [2026-12-29-signer-network-design.md](../specs/2026-12-29-signer-network-design.md)
 
@@ -46,10 +46,10 @@
 **Files:** Create `lib/signer/identity.go`, `lib/signer/identity_test.go`. Modify `lib/signer/client.go`.
 
 **Interfaces:**
-- Produces: `LoadIdentity(path string) (tls.Certificate, Pin, error)` creates the key if the file is missing; `type Pin [32]byte` with `String()`; `ParsePins(text string) ([]Pin, error)`; `Client{Socket string; Address string; Own tls.Certificate; Pins []Pin}`; `ErrWrongPin`, which carries the pin that was seen.
+- Produces: `LoadIdentity(path string) (Identity, error)` creates the key if the file is missing; `type Pin [32]byte` with `String()`; `ParsePins(text string) ([]Pin, error)`; `Client{Socket string; Address string; Own Identity; Pins []Pin}`; `WrongPinError{Seen Pin}`; `ErrNotAccepted`.
 
 - [ ] Tests first: the file has mode 0600 and a second call returns the same pin; a damaged or empty file is an error and is not replaced; `ParsePins` refuses none, three, short, and non-hex values.
-- [ ] Tests first over real TLS: right keys; foreign client; foreign server (`ErrWrongPin` names its pin); no certificate; TLS 1.2; certificate with dates in the past; two pins, each of them works. In every refused case the handler was not reached.
+- [ ] Tests first over real TLS: right keys; foreign client; foreign server (`WrongPinError` names its pin); no certificate; TLS 1.2; certificate with dates in the past; two pins, each of them works. In every refused case the handler was not reached.
 - [ ] Implement with `VerifyConnection`, `RequireAnyClientCert`, session tickets off.
 - [ ] Commit `feat: pinned identities for signer and UI`.
 
@@ -57,12 +57,12 @@
 
 **Files:** Create `lib/signer/gate.go`, `lib/signer/gate_test.go`. Modify `lib/signer/command.go`, `Dockerfile.ci`, `build/Dockerfile` (user `openvpn-gate`, UID 61197, group 61195).
 
-**Interfaces:** Consumes Task 2. Produces `ServeGate(ctx context.Context, listen, socket string, own tls.Certificate, pins []Pin) error`; commands `openvpn-signer gate`, `openvpn-signer gate fingerprint`, `openvpn-signer gate status` (health check: the port answers and the signer behind it does).
+**Interfaces:** Consumes Task 2. Produces `ServeGate(ctx context.Context, listener net.Listener, socket string, own Identity, pins []Pin) error`; commands `openvpn-signer gate`, `openvpn-signer gate fingerprint`, `openvpn-signer gate status` (health check: the port answers and the signer behind it does).
 
 - [ ] Tests first: sign, revoke, CRL and status through the gate give the same as the socket, errors keep their type; `/sign-server` and unknown paths answer 404 and never reach the socket; a body over 64 KiB is refused; without the signer behind it, the answer is `ErrUnavailable`.
-- [ ] Tests first: at most 16 connections; 100 silent ones are closed after the time limit, and a right client gets its answer afterwards; the end of the process finishes a running request.
+- [ ] Tests first: at most 100 connections; 200 silent ones are closed after the time limit, and a right client gets its answer afterwards; the end of the process finishes a running request.
 - [ ] Tests first: without `GATE_CLIENT_PIN` exit code 1, and the own fingerprint in the message. `gate fingerprint` creates the key if necessary and prints only the fingerprint.
-- [ ] Implement with `httputil.ReverseProxy` over the socket, a fixed list of the four routes, and one log line for each refused key.
+- [ ] Implement: read the whole request, then send method, path and body over the socket, but no header. A fixed list of the four routes. Refused keys are logged, but at most 20 lines a minute. The gate also accepts its own key, for the health check.
 - [ ] Commit `feat: gate for a signer on another machine`.
 
 ### Task 4: UI
