@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **`backup.sh` left out `server.conf` and `.env`**, so a restore did not bring back all settings and passwords. Please take the current script and make a new backup. The script now also refuses to restore from an incomplete backup, before it deletes anything, saves the PKI of a server without OpenVPN UI, copes with blanks in paths, and creates backups that only their owner can open.
+- **`backup.sh` left out `server.conf` and `.env`**, so a restore did not bring back all settings and passwords. Please take the current script and make a new backup. The script now also refuses to restore from an incomplete backup, before it deletes anything, asks again if a restore would make revoked certificates valid, saves the PKI of a server without OpenVPN UI, copes with blanks in paths, and creates backups that only their owner can open.
 - The buttons that copy the VPN address of a client on the start page did nothing. Now they copy it and say so.
 
 ## [0.13.0] - 2026-12-29
