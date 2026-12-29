@@ -14,10 +14,20 @@
 </div>
 {{end}}
 {{with .signer}}
-{{if .Down}}
+{{if or .Setting .SeenPin .NotAccepted .Down}}
 <div class="alert alert-danger" role="alert">
-  {{t $.Lang "The signer does not answer. Check the container openvpn-signer."}}
+  {{if .Setting}}{{t $.Lang .Setting}}
+  {{else if .SeenPin}}{{t $.Lang "The gate of the signer has another fingerprint than SIGNER_PIN expects:"}} <span class="fingerprint">{{.SeenPin}}</span>.
+  {{t $.Lang "Change SIGNER_PIN only if the command \"openvpn-signer gate fingerprint\" shows the same one on the other machine. Otherwise, somebody else answers."}}
+  {{else if .NotAccepted}}{{t $.Lang "The gate of the signer does not know this OpenVPN UI. Enter the fingerprint of OpenVPN UI, which this page shows below, as GATE_CLIENT_PIN on the other machine, and start the gate again."}}
+  {{else if .Remote}}{{t $.Lang "The signer on the other machine does not answer. Check the network, and the containers openvpn-gate and openvpn-signer there."}}
+  {{else}}{{t $.Lang "The signer does not answer. Check the container openvpn-signer."}}{{end}}
   {{t $.Lang "Until then, no certificate can be created, renewed or revoked. Clients can still connect."}}
+</div>
+{{end}}
+{{if .ClockOff}}
+<div class="alert alert-warning" role="alert">
+  {{t $.Lang "The clocks of this server and of the signer differ. Set both by a time server. Difference in minutes:"}} {{.ClockOff}}
 </div>
 {{end}}
 {{if .KeyLeft}}
@@ -207,7 +217,7 @@
                 <td>{{.RealAddress}}</td>
                 <td>
                   <span class="badge bg-success">{{.VirtualAddress}}</span>
-                  <button class="button-transparent button-copy" data-clipboard-text="{{.VirtualAddress}}">
+                  <button type="button" class="button-transparent button-copy" data-clipboard-text="{{.VirtualAddress}}" data-copied="{{t $.Lang "Copied"}}">
                       <img class="clippy" src="static/img/clippy.svg" width="13" alt="{{t $.Lang "Copy to clipboard"}}">
                   </button>
                 </td>
@@ -267,7 +277,12 @@
           <span class="info-box-text">{{t $.Lang "Server image version:"}}</span>
           <span class="info-box-number3">{{ or .serverversion (t $.Lang "unknown") }}</span>
           <span class="info-box-text">{{t $.Lang "CA key:"}}</span>
-          <span class="info-box-number3">{{if .signer}}{{t $.Lang "in the container of the signer"}}{{else}}{{t $.Lang "in the PKI of the UI"}}{{end}}</span>
+          <span class="info-box-number3">{{if not .signer}}{{t $.Lang "in the PKI of the UI"}}{{else if .signer.Remote}}{{t $.Lang "on another machine"}}{{else}}{{t $.Lang "in the container of the signer"}}{{end}}</span>
+          {{with .signer}}{{if .OwnPin}}
+          <span class="info-box-text text-wrap">{{t $.Lang "Fingerprint of OpenVPN UI, for GATE_CLIENT_PIN:"}}</span>
+          <span class="info-box-number3 fingerprint">{{.OwnPin}}</span>
+          <div><button type="button" class="btn btn-secondary btn-sm button-copy" data-clipboard-text="{{.OwnPin}}" data-copied="{{t $.Lang "Copied"}}">{{t $.Lang "Copy fingerprint"}}</button></div>
+          {{end}}{{end}}
         </div>
       </div>
     </div>

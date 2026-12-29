@@ -42,7 +42,7 @@ func newSigner(t *testing.T) *signerPKI {
 	s := &signerPKI{testPKI: p, ca: t.TempDir()}
 	_, err := signer.Import(filepath.Join(p.dir, "pki"), s.ca)
 	p.must(err)
-	s.SignerAuthority = SignerAuthority{signer.Client{Socket: filepath.Join(t.TempDir(), "s.sock")}}
+	s.SignerAuthority = SignerAuthority{Client: signer.Client{Socket: filepath.Join(t.TempDir(), "s.sock")}}
 	s.start(signer.Limits{MaxDays: 825, MaxPerDay: 50})
 	t.Cleanup(func() { s.stop() })
 	return s
@@ -294,6 +294,28 @@ func TestOnlyListsOfTheAuthority(t *testing.T) {
 	}
 }
 
+// The VPN server refuses every client with a list that begins in the future or that has ended.
+func TestOnlyListsThatAreValidNow(t *testing.T) {
+	s := newSigner(t)
+	s.must(s.RenewCRL())
+	before := s.read("pki/crl.pem")
+	var steps []string
+	for name, offset := range map[string]time.Duration{"clock ahead": -2 * time.Hour, "ended": 181 * 24 * time.Hour} {
+		s.SignerAuthority.now = func() time.Time { return time.Now().Add(offset) }
+		if err := s.RenewCRL(); !errors.Is(err, ErrClock) || s.read("pki/crl.pem") != before {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	s.SignerAuthority.now = func() time.Time { return time.Now().Add(-2 * time.Hour) }
+	if err := s.Issue("carol", "30", s.script(&steps, "carol")); !errors.Is(err, ErrClock) || s.exists("pki/private/carol.key") {
+		t.Errorf("the client could not connect with this certificate: %v", err)
+	}
+	s.SignerAuthority.now = func() time.Time { return time.Now().Add(-10 * time.Minute) }
+	s.must(os.Remove(filepath.Join(s.dir, "pki/crl.pem")))
+	s.must(s.RenewCRL())
+	s.must(s.Issue("carol", "30", s.script(&steps, "carol")))
+}
+
 func TestOnlyTheRequestedCertificate(t *testing.T) {
 	s := newSigner(t)
 	var steps []string
@@ -311,7 +333,7 @@ func TestOnlyTheRequestedCertificate(t *testing.T) {
 	})}
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(func() { _ = server.Close() })
-	a := SignerAuthority{signer.Client{Socket: wrong}}
+	a := SignerAuthority{Client: signer.Client{Socket: wrong}}
 	for _, name := range []string{"carol", "dave"} {
 		if cert, err := a.sign(name, "30"); err == nil || cert != nil {
 			t.Errorf("%s gets the certificate of somebody else", name)

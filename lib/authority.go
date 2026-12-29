@@ -18,11 +18,13 @@ import (
 
 	"github.com/OZON08/openvpn-ui/lib/signer"
 	"github.com/OZON08/openvpn-ui/state"
-	"github.com/beego/beego/v2/server/web"
 )
 
 // ErrKeepsAuthority refuses actions that would need the key, or would replace an authority that the signer keeps.
 var ErrKeepsAuthority = errors.New("the signer keeps the certificate authority, so this action is not possible here")
+
+// ErrClock refuses a list or certificate that is not valid now. With such a list, the VPN server would refuse every client.
+var ErrClock = errors.New("not valid by the clock of this server")
 
 // Authority signs and revokes certificates of clients. The caller holds pkiMu.
 type Authority interface {
@@ -37,37 +39,9 @@ type Authority interface {
 type EasyRSAAuthority struct{}
 
 // SignerAuthority asks the signer and leaves the files where easyrsa has them, so that there is a way back.
-type SignerAuthority struct{ signer.Client }
-
-func signerSocket() string {
-	return strings.TrimSpace(web.AppConfig.DefaultString("SignerSocket", ""))
-}
-
-// UsesSigner reports whether the key is kept in a container of its own.
-func UsesSigner() bool { return signerSocket() != "" }
-
-// SignerState is what administrators see on the start page.
-type SignerState struct {
-	Down    bool
-	KeyLeft bool // the UI can still read a copy of the key
-}
-
-// ReadSigner returns nil without a signer.
-func ReadSigner() *SignerState {
-	if !UsesSigner() {
-		return nil
-	}
-	_, statusErr := signer.Client{Socket: signerSocket()}.Status()
-	_, keyErr := os.Stat(pkiPath("private", "ca.key"))
-	return &SignerState{Down: statusErr != nil, KeyLeft: !errors.Is(keyErr, fs.ErrNotExist)}
-}
-
-// CurrentAuthority follows the setting SIGNER_SOCKET.
-func CurrentAuthority() Authority {
-	if UsesSigner() {
-		return SignerAuthority{signer.Client{Socket: signerSocket()}}
-	}
-	return EasyRSAAuthority{}
+type SignerAuthority struct {
+	signer.Client
+	now func() time.Time // for tests, otherwise nil
 }
 
 func (EasyRSAAuthority) Issue(_, _ string, script func(string) error) error { return script("") }
@@ -92,6 +66,18 @@ func runCertScript(script, name, tfaname string, args ...string) error {
 
 func pkiPath(parts ...string) string {
 	return filepath.Join(append([]string{state.GlobalCfg.EasyRSAPath, "pki"}, parts...)...)
+}
+
+// validNow protects against a wrong clock on either side.
+func (a SignerAuthority) validNow(begin, end time.Time) error {
+	now := time.Now()
+	if a.now != nil {
+		now = a.now()
+	}
+	if now.Before(begin) || now.After(end) {
+		return fmt.Errorf("%w: from %s to %s", ErrClock, begin.UTC().Format(time.RFC3339), end.UTC().Format(time.RFC3339))
+	}
+	return nil
 }
 
 func (a SignerAuthority) Issue(name, days string, script func(string) error) error {
@@ -167,7 +153,10 @@ func (a SignerAuthority) sign(name, days string) (*x509.Certificate, error) {
 	if !bytes.Equal(csr.RawSubjectPublicKeyInfo, cert.RawSubjectPublicKeyInfo) || cert.Subject.CommonName != name {
 		return nil, errors.New("the signer returned the certificate of somebody else")
 	}
-	return cert, cert.CheckSignatureFrom(ca)
+	if err := cert.CheckSignatureFrom(ca); err != nil {
+		return nil, err
+	}
+	return cert, a.validNow(cert.NotBefore, cert.NotAfter)
 }
 
 var certDaysRegex = regexp.MustCompile(`(?m)^\s*set_var\s+EASYRSA_CERT_EXPIRE\s+"?(\d+)"?`)
@@ -334,7 +323,7 @@ func (a SignerAuthority) fetchCRL(ca *x509.Certificate) ([]byte, *CRL, error) {
 	if err := list.signed.CheckSignatureFrom(ca); err != nil {
 		return nil, nil, fmt.Errorf("the signer has another certificate authority: %w", err)
 	}
-	return text, list, nil
+	return text, list, a.validNow(list.Issued, list.Expires)
 }
 
 func parseCertificate(text []byte) (*x509.Certificate, error) {

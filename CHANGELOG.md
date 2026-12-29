@@ -7,7 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.13.0] - 2026-12-28
+### Added
+
+- **The CA key can move to another machine** — with `openvpn-signer` on the same host, whoever becomes root there still gets the key. Now the signer can also run in a protected zone that neither the internet nor VPN clients reach. A small container `openvpn-gate` accepts the encrypted connection there. Both sides prove who they are with a key of their own, and accept nobody else. The README compares all three ways: without a signer, on the same host, and on another machine. Installations of the first two need no change.
+- The start page tells administrators if the signer on the other machine does not answer, has an unexpected fingerprint, or has a clock that differs.
+
+### Changed
+
+- Certificates and revocation lists of the signer begin one hour earlier, and OpenVPN UI only uses a list that is valid by its own clock. Otherwise a wrong clock could make the VPN server refuse every client.
+
+### Fixed
+
+- The buttons that copy the VPN address of a client on the start page did nothing. Now they copy it and say so.
+
+## [0.13.0] - 2026-12-29
 
 ### Upgrade notes
 

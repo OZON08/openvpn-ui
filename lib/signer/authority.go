@@ -26,6 +26,9 @@ import (
 
 const (
 	crlDays = 180
+	// backdate lets a VPN server use certificates and lists at once if its clock is behind.
+	backdate = time.Hour
+	protocol = 1
 	// maxEvents limits the entries of a day about refused requests, and about revocations of unknown
 	// certificates, so that nobody fills the disk. Known certificates can always be revoked.
 	maxEvents = 1000
@@ -54,6 +57,8 @@ type Status struct {
 	CRLEnds     time.Time `json:"crlEnds"`
 	SignedToday int       `json:"signedToday"`
 	MaxPerDay   int       `json:"maxPerDay"`
+	Time        time.Time `json:"time"`
+	Protocol    int       `json:"protocol"`
 }
 
 // Authority signs with the key in its directory and remembers all it did in the ledger beside it.
@@ -212,7 +217,7 @@ func (a *Authority) issue(csr *x509.CertificateRequest, name string, days int, p
 	now := a.now()
 	der, err := x509.CreateCertificate(rand.Reader, &x509.Certificate{
 		RawSubject:            csr.RawSubject,
-		NotBefore:             now,
+		NotBefore:             now.Add(-backdate),
 		NotAfter:              now.AddDate(0, 0, days),
 		BasicConstraintsValid: true,
 		KeyUsage:              usage,
@@ -320,7 +325,7 @@ func (a *Authority) issueCRL() error {
 	if a.crl != nil && a.crl.Number != nil && a.crl.Number.Cmp(number) >= 0 {
 		number.Add(a.crl.Number, big.NewInt(1))
 	}
-	der, err := x509.CreateRevocationList(rand.Reader, &x509.RevocationList{Number: number, ThisUpdate: now,
+	der, err := x509.CreateRevocationList(rand.Reader, &x509.RevocationList{Number: number, ThisUpdate: now.Add(-backdate),
 		NextUpdate: now.AddDate(0, 0, crlDays), RevokedCertificateEntries: a.revoked}, a.cert, a.key)
 	if err != nil {
 		return err
@@ -340,7 +345,8 @@ func (a *Authority) issueCRL() error {
 func (a *Authority) Status() Status {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return Status{CA: fmt.Sprintf("%x", sha256.Sum256(a.cert.Raw)), CRLEnds: a.crl.NextUpdate, SignedToday: a.ofLastDay(&a.signed), MaxPerDay: a.limits.MaxPerDay}
+	return Status{CA: fmt.Sprintf("%x", sha256.Sum256(a.cert.Raw)), CRLEnds: a.crl.NextUpdate, SignedToday: a.ofLastDay(&a.signed),
+		MaxPerDay: a.limits.MaxPerDay, Time: a.now(), Protocol: protocol}
 }
 
 // FormatSerial writes a serial as openssl does in index.txt, with whole bytes.

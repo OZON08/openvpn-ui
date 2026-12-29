@@ -60,6 +60,11 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
+func must2[T any](value T, err error) T {
+	must(err)
+	return value
+}
+
 func must(err error) {
 	if err != nil {
 		panic(err)

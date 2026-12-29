@@ -64,3 +64,10 @@ The same tests run for each pull request, and all must pass before a merge.
 4. `main` is protected. OZON08 reviews and merges.
 
 By contributing you agree that your work is published under the [MIT License](LICENSE).
+
+## Releases
+
+Each new minor version has a new image tag, and everybody has to change their Compose file for it. The former tag gets no more security fixes. So:
+
+- **Features are collected** on `main` under `[Unreleased]` in `CHANGELOG.md` and released together, at most about once a month. Until then, the image `dev` has them for testing.
+- **Security fixes and serious bugs** are released at once as a patch version, without the features that wait on `main`. The tag, such as `0.13`, stays the same. If features are waiting, branch from the last release tag.

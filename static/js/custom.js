@@ -62,14 +62,14 @@ $tempTextArea.remove();
 });
 
 
-//$(function() {
-//  new Clipboard('.button-copy');
-
-  ////$( ".btn-disconnect" ).click(function() {
-  ////  alert( "Handler for .click() called." );
-  ////});
-  ////window.location.reload();
-//})
+// Copy the text of a button and tell so, also to screen readers
+if (window.ClipboardJS && document.querySelector('.button-copy')) {
+  $('.button-copy').after('<span class="ml-2" role="status"></span>');
+  new ClipboardJS('.button-copy').on('success', function (event) {
+    $(event.trigger).next().text(event.trigger.dataset.copied);
+    event.clearSelection();
+  });
+}
 
 // Replaces a <textarea data-editor-height="..."> by an editor that follows the theme of the page.
 function createEditor(textarea) {

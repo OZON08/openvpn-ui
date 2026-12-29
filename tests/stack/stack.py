@@ -20,11 +20,15 @@ from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[2]
 NETWORK = 'stacktest'
-SERVER, UI, CLIENT, SIGNER = 'stacktest-openvpn', 'stacktest-ui', 'stacktest-client', 'stacktest-signer'
-# As in docs/docker-compose.yml
-SIGNER_LIMITS = ('--network', 'none', '--read-only', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges',
-                 '--user', '61196:61195', '--entrypoint', 'openvpn-signer')
+SERVER, UI, CLIENT, SIGNER, GATE = 'stacktest-openvpn', 'stacktest-ui', 'stacktest-client', 'stacktest-signer', 'stacktest-gate'
+# As in docs/docker-compose.yml and docs/docker-compose.signer.yml
+LIMITS = ('--read-only', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--entrypoint', 'openvpn-signer')
+SIGNER_LIMITS = (*LIMITS, '--network', 'none', '--user', '61196:61195')
+GATE_LIMITS = (*LIMITS, '--user', '61197:61195')
+# The network of the machine that keeps the CA key
+ZONE, ZONE_SUB, GATE_HOST = 'stacktest-zone', '198.18.50.0/24', '198.18.50.10'
 # A second network for the access rights. Its host also plays the internet.
 HOME, DEVICE, GUEST = 'stacktest-home', 'stacktest-device', 'stacktest-guest'
 HOME_SUB, HOME_GATEWAY, HOME_HOST, INTERNET = '198.18.88.0/24', '198.18.88.2', '198.18.88.5', '203.0.113.5'
@@ -145,8 +149,8 @@ class Stack:
     # --- containers ---
 
     def cleanup(self):
-        docker('rm', '-f', SERVER, UI, CLIENT, SIGNER, HOME, DEVICE, GUEST, *(f'{CLIENT}-{i}' for i in range(5)))
-        docker('network', 'rm', NETWORK, HOME)
+        docker('rm', '-f', SERVER, UI, CLIENT, SIGNER, GATE, HOME, DEVICE, GUEST, *(f'{CLIENT}-{i}' for i in range(5)))
+        docker('network', 'rm', NETWORK, HOME, ZONE)
         if self.work.is_dir():  # the files belong to the users of the containers
             docker('run', '--rm', '-v', f'{self.work}:/work', '--entrypoint', 'find', self.ui_image,
                    '/work', '-mindepth', '1', '-delete')
@@ -227,6 +231,11 @@ class Stack:
         page = self.admin.open('/certificates').decode()
         path = re.search(rf'action="(/certificates/{action}/{name}/[^"]+)"', page)
         return self.admin.open(path[1], {}) if path else b'no form'
+
+    def revoke(self, name, directory='issued'):
+        """After a renewal there are two certificates: "issued" and "renewed/issued"."""
+        serial = docker('exec', UI, 'openssl', 'x509', '-noout', '-serial', '-in', f'/etc/openvpn/pki/{directory}/{name}.crt').stdout.strip()[7:]
+        return self.admin.open(f'/certificates/revoke/{name}/{serial}/{name}', {})
 
     def profile(self, name, browser=None):
         body = (browser or self.admin).open(f'/certificates/{name}').decode(errors='replace')
@@ -498,15 +507,111 @@ class Stack:
         result = docker('run', '--rm', *SIGNER_LIMITS, '-v', f'{self.work}/ca:/ca', '-v', f'{self.work}/pki:/import:ro',
                         self.ui_image, 'import', '/import')
         self.check('signer takes over the authority', result.returncode == 0, result.stderr)
-        docker('run', '-d', '--name', SIGNER, *SIGNER_LIMITS, '-v', f'{self.work}/ca:/ca',
-               '-v', f'{self.work}/signer:/run/signer', self.ui_image, check=True)
+        self.use_socket()
+
+    def run_signer(self, directory):
+        docker('rm', '-f', SIGNER)
+        docker('run', '-d', '--name', SIGNER, *SIGNER_LIMITS, '-v', f'{directory}/ca:/ca',
+               '-v', f'{directory}/signer:/run/signer', self.ui_image, check=True)
+        networks = docker('exec', SIGNER, 'ls', '/sys/class/net').stdout.split()
+        self.check('signer has no network', networks == ['lo'], networks)
+
+    def use_socket(self):
+        self.run_signer(self.work)
         self.start_ui('-e', 'SIGNER_SOCKET=/run/signer/signer.sock', '-v', f'{self.work}/signer:/run/signer')
         self.admin = Browser('admin')
 
+    def run_gate(self, pin):
+        docker('rm', '-f', GATE)
+        docker('run', '-d', '--name', GATE, *GATE_LIMITS, '--network', ZONE, '--ip', GATE_HOST, '-e', f'GATE_CLIENT_PIN={pin}',
+               '-v', f'{self.work}/zone/gate:/gate', '-v', f'{self.work}/zone/signer:/run/signer:ro', self.ui_image, 'gate', check=True)
+        healthy = wait(lambda: docker('exec', GATE, 'openvpn-signer', 'gate', 'status').returncode == 0, 10)
+        self.check('gate reaches the signer', healthy, logs(GATE))
+
+    def use_gate(self, pin):
+        self.start_ui('-e', f'SIGNER_ADDRESS={GATE_HOST}:8443', '-e', f'SIGNER_PIN={pin}')
+        docker('network', 'connect', ZONE, UI, check=True)
+        self.admin = Browser('admin')
+
+    def own_fingerprint(self):
+        found = re.search(r'data-clipboard-text="(sha256:[0-9a-f]{64})"', self.admin.open('/').decode())
+        return found and found[1]
+
+    def prepare_zone(self):
+        """The signer moves to another machine, here to the directory and network "zone". Returns the fingerprint of the gate."""
+        docker('rm', '-f', SIGNER)
+        docker('network', 'create', '--subnet', ZONE_SUB, ZONE, check=True)
+        self.as_root('mkdir -p zone; mv ca zone/; install -d -o 61196 -g 61195 -m 750 zone/signer; install -d -o 61197 -g 61195 -m 700 zone/gate')
+        return docker('run', '--rm', *GATE_LIMITS, '-v', f'{self.work}/zone/gate:/gate', self.ui_image, 'gate', 'fingerprint').stdout.strip()
+
+    def check_gate(self, alice, revoked):
+        """To another machine and back."""
+        gate = self.prepare_zone()
+        self.check('gate shows its fingerprint', re.fullmatch('sha256:[0-9a-f]{64}', gate), gate)
+        result = docker('run', '--rm', *GATE_LIMITS, '-v', f'{self.work}/zone/gate:/gate', self.ui_image, 'gate')
+        self.check('gate does not start without a fingerprint', result.returncode == 1 and gate in result.stderr, result.stderr)
+
+        self.use_gate('')
+        own = self.own_fingerprint()
+        self.check('start page asks for the fingerprint and shows its own', own and b'SIGNER_PIN needs' in self.admin.open('/'))
+        body = self.create_certificate('frida')
+        self.check('with a wrong setting, nothing is signed', b'cannot use the signer' in body, alerts(body))
+        self.run_signer(self.work / 'zone')
+        self.run_gate(gate)  # any other than the one of the UI
+        self.use_gate(gate)
+        self.check('gate refuses an unknown UI', b'does not know this OpenVPN UI' in self.admin.open('/'))
+        self.run_gate(own)
+        page = self.admin.open('/')
+        self.check('start page names the other machine', b'on another machine' in page and b'alert-danger' not in page, alerts(page))
+        found = docker('exec', GATE, 'sh', '-c', 'find / -name "ca.key" -not -path "/proc/*" 2>/dev/null; ls /ca').stdout
+        self.check('gate has no CA key', not found, found)
+
+        body = self.create_certificate('frida')
+        self.check('certificate over the network', b'alert-success' in body, alerts(body))
+        former = self.profile('frida').rename(self.work / 'profiles/frida-former.ovpn')
+        body = self.certificate_action('renew', 'frida')
+        self.check('renewal over the network', b'alert-success' in body, alerts(body))
+        frida = self.profile('frida')
+        body = self.revoke('frida', 'renewed/issued')
+        self.check('revocation of the former certificate over the network', b'alert-success' in body, alerts(body))
+        self.check('only the former one is refused', *self.refused(former))
+        self.check('the renewed one connects', *self.connects(frida))
+        body = self.revoke('frida')
+        self.check('revocation over the network', b'alert-success' in body, alerts(body))
+        revoked = (*revoked, frida, former)
+        self.check('revoked clients are refused, also from before the move', *self.refused(*revoked))
+
+        docker('stop', GATE, check=True)
+        body = self.create_certificate('greta')
+        self.check('without the gate, nothing is created', b'on the other machine does not answer' in self.admin.open('/')
+                   and b'alert-danger' in body, alerts(body))
+        self.check('clients connect without the gate', *self.connects(alice))
+        docker('start', GATE, check=True)
+        self.check('gate is back', wait(lambda: b'alert-danger' not in self.admin.open('/'), 10))
+        self.check_zone(alice)
+
+        docker('rm', '-f', SIGNER, GATE)
+        self.as_root('mv zone/ca .')
+        self.use_socket()
+        page = self.admin.open('/')
+        self.check('back to the socket', b'in the container of the signer' in page and b'alert-danger' not in page, alerts(page))
+        return revoked
+
+    def check_zone(self, profile):
+        """VPN clients can look like the VPN host. The rule is the one of the README."""
+        docker('network', 'connect', ZONE, SERVER, check=True)
+        docker('exec', SERVER, 'iptables', '-t', 'nat', '-A', 'POSTROUTING', '-d', ZONE_SUB, '-j', 'MASQUERADE', check=True)
+        self.start_client(profile)
+        self.check('client for the zone connects', wait(lambda: CONNECTED in logs(CLIENT), 20), logs(CLIENT, '--tail', '5'))
+        before = self.reaches(CLIENT, GATE_HOST, 8443)
+        rule = re.search(r'iptables -I FORWARD -i tun0 -d 10\.0\.50\.10 -j DROP', (ROOT / 'README.md').read_text())
+        docker('exec', SERVER, 'sh', '-c', rule[0].replace('10.0.50.10', GATE_HOST), check=True)
+        self.check('the documented rule keeps VPN clients away from the gate', before and not self.reaches(CLIENT, GATE_HOST, 8443), before)
+        docker('rm', '-f', CLIENT)
+        docker('network', 'disconnect', ZONE, SERVER, check=True)
+
     def check_signer(self):
         self.start_signer()
-        networks = docker('exec', SIGNER, 'ls', '/sys/class/net').stdout.split()
-        self.check('signer has no network', networks == ['lo'], networks)
         self.check('start page warns about the copy of the key', b'is still in the PKI' in self.admin.open('/'))
         self.as_root('mv pki/private/ca.key safe/')
         page = self.admin.open('/')
@@ -526,8 +631,7 @@ class Stack:
         dora = self.profile('dora')
         self.check('new certificate differs', dora.read_text() != former.read_text())
         self.check('client renewed by the signer connects', *self.connects(dora))
-        serial = docker('exec', UI, 'openssl', 'x509', '-noout', '-serial', '-in', '/etc/openvpn/pki/issued/dora.crt').stdout.strip()[7:]
-        body = self.admin.open(f'/certificates/revoke/dora/{serial}/dora', {})
+        body = self.revoke('dora')
         self.check('signer revokes', b'alert-success' in body, alerts(body))
         self.check('revoked clients are refused, also from before the signer', *self.refused(dora, former, bob))
         body = self.admin.open('/pki/delete/remove_pki', {})
@@ -544,6 +648,8 @@ class Stack:
         body = self.create_certificate('emil')
         self.check('the name can be used again', b'alert-success' in body, alerts(body))
 
+        revoked = self.check_gate(alice, (dora, former, bob))
+
         # The way back
         self.as_root('mv safe/ca.key pki/private/')
         docker('rm', '-f', SIGNER)
@@ -551,7 +657,7 @@ class Stack:
         self.admin = Browser('admin')
         body = self.admin.open('/pki/init/gen_crl', {})
         self.check('easyrsa writes a list again', b'alert-success' in body, alerts(body))
-        self.check('revocations of the signer stay', *self.refused(dora, former, bob))
+        self.check('revocations of the signer stay', *self.refused(*revoked))
         self.check('certificates of the signer stay valid', *self.connects(self.profile('emil')))
         body = self.certificate_action('revoke', 'emil')
         self.check('easyrsa revokes a certificate of the signer', b'alert-success' in body, alerts(body))

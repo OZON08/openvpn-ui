@@ -16,8 +16,35 @@ import (
 // ErrUnavailable means that the signer did not answer. Whether it did its work is then unknown.
 var ErrUnavailable = errors.New("the signer does not answer")
 
-// Client talks to the signer behind a socket.
-type Client struct{ Socket string }
+// Client talks to the signer behind a socket, or behind a gate on another machine.
+type Client struct {
+	Socket  string
+	Address string // host and port of the gate, instead of Socket
+	Own     Identity
+	Pins    []Pin // of the gate
+}
+
+func (c Client) transport() (scheme string, transport *http.Transport) {
+	if c.Address != "" {
+		return "https", &http.Transport{DisableKeepAlives: true, TLSClientConfig: c.Own.tlsConfig(c.Pins),
+			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+				return new(net.Dialer).DialContext(ctx, "tcp", c.Address)
+			}}
+	}
+	return "http", &http.Transport{DisableKeepAlives: true,
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return new(net.Dialer).DialContext(ctx, "unix", c.Socket)
+		}}
+}
+
+// unavailable keeps the reason. The gate tells with an alert that it does not know the key.
+func unavailable(err error) error {
+	var alert *net.OpError
+	if errors.As(err, &alert) && alert.Op == "remote error" {
+		return fmt.Errorf("%w: %w: %w", ErrUnavailable, ErrNotAccepted, err)
+	}
+	return fmt.Errorf("%w: %w", ErrUnavailable, err)
+}
 
 // Sign returns a certificate for a client.
 func (c Client) Sign(csrPEM []byte, days int) ([]byte, error) {
@@ -53,22 +80,20 @@ func call[T any](c Client, method, path string, request message) (result T, err 
 	if err != nil {
 		return result, err
 	}
-	ask, err := http.NewRequest(method, "http://signer"+path, bytes.NewReader(body))
+	scheme, transport := c.transport()
+	ask, err := http.NewRequest(method, scheme+"://signer"+path, bytes.NewReader(body))
 	if err != nil {
 		return result, err
 	}
-	client := http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{DisableKeepAlives: true,
-		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return new(net.Dialer).DialContext(ctx, "unix", c.Socket)
-		}}}
+	client := http.Client{Timeout: 5 * time.Second, Transport: transport}
 	response, err := client.Do(ask)
 	if err != nil {
-		return result, fmt.Errorf("%w: %v", ErrUnavailable, err)
+		return result, unavailable(err)
 	}
 	defer func() { _ = response.Body.Close() }()
 	text, err := io.ReadAll(io.LimitReader(response.Body, 16<<20))
 	if err != nil {
-		return result, fmt.Errorf("%w: %v", ErrUnavailable, err)
+		return result, unavailable(err)
 	}
 	if response.StatusCode == http.StatusOK {
 		return result, json.Unmarshal(text, &result)
@@ -77,7 +102,8 @@ func call[T any](c Client, method, path string, request message) (result T, err 
 	if json.Unmarshal(text, &failure) != nil || failure.Error == "" {
 		failure.Error = response.Status
 	}
-	for status, kind := range map[int]error{http.StatusUnprocessableEntity: ErrRefused, http.StatusTooManyRequests: ErrLimit} {
+	for status, kind := range map[int]error{http.StatusUnprocessableEntity: ErrRefused, http.StatusTooManyRequests: ErrLimit,
+		http.StatusServiceUnavailable: ErrUnavailable} {
 		if response.StatusCode == status {
 			return result, fmt.Errorf("%w%s", kind, strings.TrimPrefix(failure.Error, kind.Error()))
 		}

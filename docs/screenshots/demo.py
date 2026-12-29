@@ -98,6 +98,11 @@ class Demo(Stack):
             self.start_signer()
             self.as_root('rm pki/private/ca.key')  # the signer has the only copy now
             self.capture('2')
+            gate = self.prepare_zone()
+            self.run_signer(self.work / 'zone')
+            self.use_gate(gate)
+            self.run_gate(self.own_fingerprint())
+            self.capture('3')
             compress()
         finally:
             if not os.environ.get('KEEP'):  # KEEP=1 leaves the containers for a look at them
