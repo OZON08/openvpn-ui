@@ -436,13 +436,13 @@ Then run the script:
 ```shell
 sudo ./backup.sh -b ~/openvpn-server backup/openvpn-server-030923-1
 ```
-This copies `config`, `db`, `pki`, `staticclients`, `clients`, `fw-rules.sh`, `docker-compose.yml` and, if it exists, `ca` from `~/openvpn-server` to `~/backup/openvpn-server-030923-1`. **It does not copy `server.conf`, `.env` and your own scripts, so copy them yourself:**
-```shell
-sudo cp -p ~/openvpn-server/server.conf ~/openvpn-server/.env backup/openvpn-server-030923-1/
-```
+This copies `config`, `db`, `pki`, `staticclients`, `clients`, `server.conf`, `.env`, `fw-rules.sh`, `checkpsw.sh`, `docker-compose.yml` and, if it exists, `ca` from `~/openvpn-server` to `~/backup/openvpn-server-030923-1`. Copy other scripts of your own yourself.
+
+> **The script of version 0.13.0 and earlier leaves out `server.conf` and `.env`.** Take the current one, and make a new backup.
+
 The backup contains private keys and passwords. Keep it in a safe place, not only on the server.
 
-You can confirm all files are backed up and go to the "Upgrade" step.
+You can confirm all files are backed up with `sudo ls -A backup/openvpn-server-030923-1`, and go to the "Upgrade" step.
 
   </details>
 
@@ -617,7 +617,7 @@ docker inspect --format='{{json .Config.Labels}}' ozon08/openvpn-ui:0.13
 ```shell
 sudo ./backup.sh -r ~/openvpn-server backup/openvpn-server-030923-1
 ```
-This **deletes** the current directories, also certificates and revocations that are newer than the backup, and restores the copied ones to `~/openvpn-server`. An existing directory `ca` stays as it is. Copy `server.conf` and `.env` back yourself.
+This **deletes** the current directories, also certificates and revocations that are newer than the backup, and restores the copied ones to `~/openvpn-server`. An existing directory `ca` stays as it is, and so does every file that is not in the backup. The script names them.
 
 > **Note v.0.3**: There was bug in version 0.3 where data.db file were not shared over the volume, so you have to restore it manually: `docker cp backup/data.0.3.db openvpn-ui:/opt/openvpn-ui/data.db`
 
