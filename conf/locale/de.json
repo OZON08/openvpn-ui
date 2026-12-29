@@ -707,5 +707,13 @@
 "virtual IP address associations. Used for Client static IP configuration.": "zu virtuellen IP-Adressen. Wird für statische Client-IPs verwendet.",
 "with Google": "mit Google",
 "with:": "mit:",
+"Show the content": "Inhalt anzeigen",
+"Settings and account": "Einstellungen und Konto",
+"Show or hide the menu": "Menü ein- oder ausblenden",
+"User account:": "Benutzerkonto:",
+"Main menu": "Hauptmenü",
+"API documentation": "API-Dokumentation",
+"Expires soon": "Läuft bald ab",
+"Expired or revoked": "Abgelaufen oder widerrufen",
 "— Under the MIT": "— Unter der MIT-"
 }

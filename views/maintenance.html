@@ -11,8 +11,7 @@
     <div class="card-header with-border">
       <h3 class="card-title">{{t $.Lang "Restart Actions"}}</h3>
       <div class="pull-right card-tools">
-        <button type="button" class="btn btn-tool" data-card-widget="collapse">
-          <i class="fa fa-minus"></i></button>
+        {{template "common/collapse.html" $}}
       </div>
     </div>
     <!-- /.card-header -->
@@ -52,8 +51,7 @@
   <div class="card-header with-border">
     <h3 class="card-title">{{t $.Lang "Remove Actions"}}</h3>
     <div class="pull-right card-tools">
-      <button type="button" class="btn btn-tool" data-card-widget="collapse">
-      <i class="fa fa-minus"></i></button>
+      {{template "common/collapse.html" $}}
     </div>
   </div>
   <!-- /.card-header -->
@@ -101,8 +99,7 @@
     <div class="card-header with-border">
       <h3 class="card-title">{{t $.Lang "Initialization Actions"}}</h3>
       <div class="pull-right card-tools">
-        <button type="button" class="btn btn-tool" data-card-widget="collapse">
-        <i class="fa fa-minus"></i></button>
+        {{template "common/collapse.html" $}}
       </div>
     </div>
     <!-- /.card-header -->

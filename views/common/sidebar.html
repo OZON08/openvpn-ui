@@ -8,34 +8,34 @@
 
   <!-- Sidebar -->
   <div class="sidebar">
-    <nav class="mt-2">
-      <ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview" role="menu">
+    <nav aria-label="{{t $.Lang "Main menu"}}" class="mt-2">
+      <ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview">
 
         <li class="nav-header">{{t $.Lang "Overview"}}</li>
 
         <li class="nav-item">
-          <a href="{{urlfor "MainController.Get"}}" class="nav-link {{if compare .RouterPattern "/"}}active{{end}}">
+          <a href="{{urlfor "MainController.Get"}}" class="nav-link {{if compare .RouterPattern "/"}}active" aria-current="page{{end}}">
             <i class="nav-icon fa fa-home"></i>
             <p>{{t $.Lang "Home"}}</p>
           </a>
         </li>
 
         <li class="nav-item">
-          <a href="{{urlfor "CertificatesController.Get"}}" class="nav-link {{if compare .RouterPattern "/certificates"}}active{{end}}">
+          <a href="{{urlfor "CertificatesController.Get"}}" class="nav-link {{if compare .RouterPattern "/certificates"}}active" aria-current="page{{end}}">
             <i class="nav-icon fa fa-certificate"></i>
             <p>{{t $.Lang "Certificates"}}</p>
           </a>
         </li>
 
         <li class="nav-item">
-          <a href="{{urlfor "LogsController.Get"}}" class="nav-link {{if compare .RouterPattern "/logs"}}active{{end}}">
+          <a href="{{urlfor "LogsController.Get"}}" class="nav-link {{if compare .RouterPattern "/logs"}}active" aria-current="page{{end}}">
             <i class="nav-icon fa fa-file-text-o"></i>
             <p>{{t $.Lang "Logs"}}</p>
           </a>
         </li>
 
         <li class="nav-item">
-          <a href="{{urlfor "APIDocsController.Get"}}" class="nav-link {{if compare .RouterPattern "/api-docs"}}active{{end}}">
+          <a href="{{urlfor "APIDocsController.Get"}}" class="nav-link {{if compare .RouterPattern "/api-docs"}}active" aria-current="page{{end}}">
             <i class="nav-icon fa fa-code"></i>
             <p>API</p>
           </a>
@@ -43,7 +43,7 @@
 
         {{if .Userinfo.IsAdmin}}
         <li class="nav-item">
-          <a href="{{urlfor "MonitorController.Get"}}" class="nav-link {{if compare .RouterPattern "/monitor"}}active{{end}}">
+          <a href="{{urlfor "MonitorController.Get"}}" class="nav-link {{if compare .RouterPattern "/monitor"}}active" aria-current="page{{end}}">
             <i class="nav-icon fa fa-chart-line"></i>
             <p>Monitor</p>
           </a>
@@ -51,7 +51,7 @@
 
         {{if .GrafanaEnabled}}
         <li class="nav-item">
-          <a href="/grafana" class="nav-link {{if compare .RouterPattern "/grafana/*"}}active{{end}}">
+          <a href="/grafana" class="nav-link {{if compare .RouterPattern "/grafana/*"}}active" aria-current="page{{end}}">
             <i class="nav-icon fa fa-chart-bar"></i>
             <p>Grafana</p>
           </a>
@@ -59,7 +59,7 @@
         {{end}}
 
         <li class="nav-item">
-          <a href="{{urlfor "AuditLogController.Get"}}" class="nav-link {{if compare .RouterPattern "/auditlog"}}active{{end}}">
+          <a href="{{urlfor "AuditLogController.Get"}}" class="nav-link {{if compare .RouterPattern "/auditlog"}}active" aria-current="page{{end}}">
             <i class="nav-icon fa fa-list-alt"></i>
             <p>{{t $.Lang "Audit Log"}}</p>
           </a>
@@ -68,14 +68,14 @@
         <li class="nav-header">{{t $.Lang "Configuration"}}</li>
 
         <li class="nav-item">
-          <a href="{{urlfor "SettingsController.Get"}}" class="nav-link {{if compare .RouterPattern "/settings"}}active{{end}}">
+          <a href="{{urlfor "SettingsController.Get"}}" class="nav-link {{if compare .RouterPattern "/settings"}}active" aria-current="page{{end}}">
             <i class="nav-icon fa fa-sliders"></i>
             <p>OpenVPN UI</p>
           </a>
         </li>
 
         <li class="nav-item">
-          <a href="{{urlfor "OVConfigController.Get"}}" class="nav-link {{if compare .RouterPattern "/ov/config"}}active{{end}}">
+          <a href="{{urlfor "OVConfigController.Get"}}" class="nav-link {{if compare .RouterPattern "/ov/config"}}active" aria-current="page{{end}}">
             <i class="nav-icon fa fa-server"></i>
             <p>OpenVPN Server</p>
           </a>
@@ -83,7 +83,7 @@
 
         {{if .Userinfo.IsAdmin}}
         <li class="nav-item">
-          <a href="{{urlfor "RangesController.Get"}}" class="nav-link {{if compare .RouterPattern "/ranges"}}active{{end}}">
+          <a href="{{urlfor "RangesController.Get"}}" class="nav-link {{if compare .RouterPattern "/ranges"}}active" aria-current="page{{end}}">
             <i class="nav-icon fa fa-sitemap"></i>
             <p>{{t $.Lang "IP ranges"}}</p>
           </a>
@@ -91,21 +91,21 @@
         {{end}}
 
         <li class="nav-item">
-          <a href="{{urlfor "OVClientConfigController.Get"}}" class="nav-link {{if compare .RouterPattern "/ov/clientconfig"}}active{{end}}">
+          <a href="{{urlfor "OVClientConfigController.Get"}}" class="nav-link {{if compare .RouterPattern "/ov/clientconfig"}}active" aria-current="page{{end}}">
             <i class="nav-icon fa fa-desktop"></i>
             <p>OpenVPN Client</p>
           </a>
         </li>
 
         <li class="nav-item">
-          <a href="{{urlfor "EasyRSAConfigController.Get"}}" class="nav-link {{if compare .RouterPattern "/easyrsa/config"}}active{{end}}">
+          <a href="{{urlfor "EasyRSAConfigController.Get"}}" class="nav-link {{if compare .RouterPattern "/easyrsa/config"}}active" aria-current="page{{end}}">
             <i class="nav-icon fa fa-key"></i>
             <p>{{t $.Lang "EasyRSA vars"}}</p>
           </a>
         </li>
 
         <li class="nav-item">
-          <a href="{{urlfor "DangerController.Get"}}" class="nav-link {{if compare .RouterPattern "/dangerzone"}}active{{end}}">
+          <a href="{{urlfor "DangerController.Get"}}" class="nav-link {{if compare .RouterPattern "/dangerzone"}}active" aria-current="page{{end}}">
             <i class="nav-icon fa fa-wrench"></i>
             <p>{{t $.Lang "Maintenance"}}</p>
           </a>
