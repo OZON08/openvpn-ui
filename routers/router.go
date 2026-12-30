@@ -17,6 +17,8 @@ func Init(configDir string) {
 	web.Router("/login", &controllers.LoginController{}, "get:Login;post:Login")
 	web.Router("/login/code", &controllers.LoginController{}, "get:Code;post:Code")
 	web.Router("/logout", &controllers.LoginController{}, "post:Logout")
+	web.Router("/login/openid", &controllers.LoginController{}, "get:OpenIDLogin")
+	web.Router("/login/openid/callback", &controllers.LoginController{}, "get:OpenIDCallback")
 	web.Router("/auth/google", &controllers.LoginController{}, "get:GoogleLogin")
 	web.Router("/auth/google/callback", &controllers.LoginController{}, "get:GoogleCallback")	
 	web.Router("/profile", &controllers.ProfileController{})

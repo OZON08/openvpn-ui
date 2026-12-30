@@ -74,6 +74,11 @@
         </button>
       </form>
       <hr>
+      {{if .openIDLabel}}
+      <a href="{{urlfor "LoginController.OpenIDLogin"}}" class="btn btn-block btn-default">
+        <i class="fas fa-id-card" aria-hidden="true"></i> &nbsp;{{.openIDLabel}}
+      </a>
+      {{end}}
       <a href="{{urlfor "LoginController.GoogleLogin"}}" class="btn btn-block btn-default">
         <i class="fab fa-google"></i> &nbsp;{{t $.Lang "Sign in with Google"}}
       </a>

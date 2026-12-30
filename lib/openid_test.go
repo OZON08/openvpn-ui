@@ -9,19 +9,7 @@ import (
 	"time"
 
 	"github.com/OZON08/openvpn-ui/lib/openidtest"
-	"github.com/beego/beego/v2/server/web"
 )
-
-func useProvider(t *testing.T, issuer string) {
-	t.Helper()
-	for name, value := range map[string]string{"OpenIDIssuer": issuer, "OpenIDClientID": openidtest.ClientID, "OpenIDClientSecret": openidtest.Secret,
-		"OpenIDRedirectURL": "https://ui.example.org/login/openid/callback", "OpenIDAdminGroup": "vpn-admins"} {
-		if err := web.AppConfig.Set(name, value); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = web.AppConfig.Set(name, "") })
-	}
-}
 
 func identify(t *testing.T, p *openidtest.Provider) (*Identity, error) {
 	t.Helper()
@@ -34,7 +22,7 @@ func identify(t *testing.T, p *openidtest.Provider) (*Identity, error) {
 
 func TestOpenIDIdentity(t *testing.T) {
 	p := openidtest.New(t)
-	useProvider(t, p.URL)
+	openidtest.Configure(t, p.URL, "OpenIDAdminGroup", "vpn-admins")
 	p.Claims["groups"] = []string{"family", "vpn-admins"}
 	id, err := identify(t, p)
 	if err != nil || id.ID != p.URL+" 42" || id.Email != "anna@example.org" || !id.Verified || !slices.Equal(id.Groups, []string{"family", "vpn-admins"}) {
@@ -66,7 +54,7 @@ func TestOpenIDIdentity(t *testing.T) {
 
 func TestOpenIDRefusesWrongTokens(t *testing.T) {
 	p := openidtest.New(t)
-	useProvider(t, p.URL)
+	openidtest.Configure(t, p.URL, "OpenIDAdminGroup", "vpn-admins")
 	for name, claims := range map[string]map[string]any{
 		"nonce":              {"nonce": "other"},
 		"no nonce":           {"nonce": nil},
@@ -96,13 +84,13 @@ func TestOpenIDSettings(t *testing.T) {
 		t.Error("switched on without settings")
 	}
 	for _, issuer := range []string{"http://id.example.org", "id.example.org", "ftp://localhost"} {
-		useProvider(t, issuer)
+		openidtest.Configure(t, issuer, "OpenIDAdminGroup", "vpn-admins")
 		if _, err := OpenIDAuthURL("s", "n", "v"); err == nil || !strings.Contains(err.Error(), "https") {
 			t.Errorf("%s: %v", issuer, err)
 		}
 	}
 	p := openidtest.New(t)
-	useProvider(t, p.URL)
+	openidtest.Configure(t, p.URL, "OpenIDAdminGroup", "vpn-admins")
 	address, err := OpenIDAuthURL("s", "n", "v")
 	if err != nil {
 		t.Fatal(err)
@@ -114,7 +102,7 @@ func TestOpenIDSettings(t *testing.T) {
 
 func TestOpenIDProviderComesBack(t *testing.T) {
 	p := openidtest.New(t)
-	useProvider(t, p.URL)
+	openidtest.Configure(t, p.URL, "OpenIDAdminGroup", "vpn-admins")
 	p.Down = true
 	if _, err := identify(t, p); err == nil {
 		t.Fatal("no error although the provider is down")
@@ -129,7 +117,7 @@ func TestOpenIDProviderComesBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer silent.Close()
-	useProvider(t, "http://"+silent.Addr().String())
+	openidtest.Configure(t, "http://"+silent.Addr().String(), "OpenIDAdminGroup", "vpn-admins")
 	openIDTimeout = 200 * time.Millisecond
 	defer func() { openIDTimeout = 10 * time.Second }()
 	start := time.Now()

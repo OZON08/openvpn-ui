@@ -100,8 +100,21 @@ const (
 	waitingTime    = 10 * time.Minute
 )
 
-// passwordAccepted completes the login, or asks for the second factor first.
+// passwordAccepted continues a login with a password, LDAP or Google. Accounts for OpenID have no other way in.
 func (c *LoginController) passwordAccepted(user *models.User, message string) {
+	uses, err := models.UsesOpenID(user.Id)
+	if err != nil || uses {
+		logs.Warn("Login of %s refused, the account uses OpenID: %v, error: %v", user.Login, uses, err)
+		flash := web.NewFlash()
+		flash.Error("%s", c.T("This account has no other login than OpenID."))
+		c.redirectWithFlash(flash, c.LoginPath())
+		return
+	}
+	c.firstFactorAccepted(user, message)
+}
+
+// firstFactorAccepted completes the login, or asks for the second factor first.
+func (c *LoginController) firstFactorAccepted(user *models.User, message string) {
 	flash := web.NewFlash()
 	factor, err := models.GetSecondFactor(user.Id)
 	if err != nil {

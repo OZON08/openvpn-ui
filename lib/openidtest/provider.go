@@ -15,6 +15,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/beego/beego/v2/server/web"
 )
 
 const (
@@ -59,6 +61,19 @@ func New(t *testing.T) *Provider {
 	t.Cleanup(server.Close)
 	p.URL = server.URL
 	return p
+}
+
+// Configure sets up the UI for a provider until the end of the test. More settings follow as pairs of name and value.
+func Configure(t *testing.T, issuer string, more ...string) {
+	t.Helper()
+	settings := append([]string{"OpenIDIssuer", issuer, "OpenIDClientID", ClientID, "OpenIDClientSecret", Secret,
+		"OpenIDRedirectURL", "https://ui.example.org/login/openid/callback"}, more...)
+	for i := 0; i < len(settings); i += 2 {
+		if err := web.AppConfig.Set(settings[i], settings[i+1]); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = web.AppConfig.Set(settings[i], "") })
+	}
 }
 
 // Login does what the user does at the provider, and returns the parameters of the callback.

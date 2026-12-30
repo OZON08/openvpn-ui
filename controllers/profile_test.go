@@ -76,12 +76,17 @@ func ldapServer(t *testing.T) string {
 	return listener.Addr().String()
 }
 
-func TestEveryNewLdapUserCanLogIn(t *testing.T) {
+func useLdap(t *testing.T) {
+	t.Helper()
 	for key, value := range map[string]string{"AuthType": "ldap", "LdapAddress": ldapServer(t), "LdapBindDn": "cn=%s,dc=example", "LdapTransport": "plain", "LdapInsecureSkipVerify": "false"} {
 		former := web.AppConfig.DefaultString(key, "")
 		must(web.AppConfig.Set(key, value))
 		t.Cleanup(func() { must(web.AppConfig.Set(key, former)) })
 	}
+}
+
+func TestEveryNewLdapUserCanLogIn(t *testing.T) {
+	useLdap(t)
 	for login, email := range map[string]string{"ldap-one": "ldap-one@localhost", "ldap-two": "ldap-two@localhost", "ldap@example.org": "ldap@example.org"} {
 		if !isLoggedIn(loginAs(t, login)) {
 			t.Errorf("%s is not logged in", login)
