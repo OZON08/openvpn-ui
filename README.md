@@ -364,7 +364,7 @@ After build and installation is complete:
 6. Set `EnableAdmin = false` and `RunMode = prod` in the same file, if you don't need to run BeeGo in development mode and don't need BeeGo admin console to run (in most cases you don't need it).
 7. On the first run set `OPENVPN_ADMIN_USERNAME` and `OPENVPN_ADMIN_PASSWORD` environment variables to create admin user with secret password:
 
-   These values only apply when the database is created. Later changes to them have no effect, so change the password on the Profile page.
+   These values only apply when the database is created. Later changes to them have no effect, so change the password on the Profile page. Without a password the administrator cannot log in with one. Then set both variables and start again.
 ```bash
 export OPENVPN_ADMIN_USERNAME=admin
 export OPENVPN_ADMIN_PASSWORD=$3kR3tPa$Sw0rd
@@ -396,8 +396,8 @@ unset OPENVPN_ADMIN_PASSWORD
 |---|---|---|
 | `0.13` | every 0.13 release and security fix | servers, recommended |
 | `0.12`, `0.11`, `0.10`, `0.9` | nothing anymore, they stay on 0.12.1, 0.11.0, 0.10.1 and 0.9.11 | please change to `0.13` |
-| `0.13.0` | rebuilds with updated Alpine packages, but only while it is the newest version | staying on one version. It gets no fixes after the next release, and never fixes in Go code, they are released as `0.13.0.1` |
-| `0.13.0-` and a date | nothing, it is fixed. Exists from the first rebuild of a version on | going back to an earlier image |
+| `0.13.1` | rebuilds with updated Alpine packages, but only while it is the newest version | staying on one version. It gets no fixes after the next release, and never fixes in Go code, they are released as `0.13.0.1` |
+| `0.13.1-` and a date | nothing, it is fixed. Exists from the first rebuild of a version on | going back to an earlier image |
 | `latest` | every release and security fix | trying it out |
 | `dev` | every change on `main`, amd64 only | testing |
 
@@ -438,7 +438,7 @@ sudo ./backup.sh -b ~/openvpn-server backup/openvpn-server-030923-1
 ```
 This copies `config`, `db`, `pki`, `staticclients`, `clients`, `server.conf`, `.env`, `fw-rules.sh`, `checkpsw.sh`, `docker-compose.yml` and, if it exists, `ca` from `~/openvpn-server` to `~/backup/openvpn-server-030923-1`. Copy other scripts of your own yourself.
 
-> **The script of version 0.13.0 and earlier leaves out `server.conf` and `.env`.** Take the current one, and make a new backup.
+> **The script of version 0.13.1 and earlier leaves out `server.conf` and `.env`.** Take the current one, and make a new backup.
 
 The backup contains private keys and passwords. Keep it in a safe place, not only on the server.
 
