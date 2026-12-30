@@ -1,7 +1,6 @@
 {{ template "layout/base.html" . }}
 
 {{define "head"}}
-<title>{{t $.Lang "OpenVPN - Settings"}}</title>
 {{end}}
 
 {{define "body"}}
@@ -20,7 +19,7 @@
   <div class="col-md-12">
     <div class="card card-default">
       <div class="card-header">
-        <h3 class="card-title"> {{ if eq (printf "%d" $.SettingsC.FuncMode) "1" }}{{t $.Lang "2FA Authorisation is"}} <b style="color: var(--v097-success-text);">{{t $.Lang "Enabled"}}</b></h3>{{else}}<h3 class="card-title"> {{t $.Lang "Client Certificates"}}</h3>{{end}}
+        <h2 class="card-title"> {{ if eq (printf "%d" $.SettingsC.FuncMode) "1" }}{{t $.Lang "2FA Authorisation is"}} <b style="color: var(--v097-success-text);">{{t $.Lang "Enabled"}}</b>{{else}}{{t $.Lang "Client Certificates"}}{{end}}</h2>
         <div class="card-tools">
           {{template "common/collapse.html" $}}
         </div>
@@ -136,7 +135,7 @@
                 <div class="modal-dialog">
                   <div class="modal-content">
                     <div class="modal-header">
-                      <h4 class="modal-title">{{ .Details.CN }} {{t $.Lang "Details"}}</h4>
+                      <h2 class="modal-title h4">{{ .Details.CN }} {{t $.Lang "Details"}}</h2>
                       <button type="button" class="close" data-dismiss="modal" aria-label="{{t $.Lang "Close"}}">
                       <span aria-hidden="true">&times;</span></button>
                     </div>
@@ -146,13 +145,13 @@
                         {{ if eq (printf "%d" $.SettingsC.FuncMode) "1" }}
                         <!--dt class="copy-details">2FA Issuer String: </dt>
                         <dd class="copy-details">{{ $.SettingsC.TFAIssuer }}</dd-->
-                        <dt class="copy-details"><b><h4>{{t $.Lang "2FA Name:"}} </h4></b></dt>
-                        <dd class="copy-details 2fa-name"><h4 style="color: var(--v097-accent-text)">{{ .Details.TFAName }}</h4></dd>
-                        <dt class="copy-details"><b><h5>{{t $.Lang "Certificate Name:"}}</h5></b></dt>
-                        <dd class="copy-details cert-name"><h5 style="color: var(--v097-accent-text)">{{ .Details.CN }}</h5></dd>
+                        <dt class="copy-details"><div class="h4">{{t $.Lang "2FA Name:"}} </div></dt>
+                        <dd class="copy-details 2fa-name"><div class="h4">{{ .Details.TFAName }}</div></dd>
+                        <dt class="copy-details"><div class="h5">{{t $.Lang "Certificate Name:"}}</div></dt>
+                        <dd class="copy-details cert-name"><div class="h5">{{ .Details.CN }}</div></dd>
                         {{else}}
-                        <dt class="copy-details"><b><h4>Name: </h4></b></dt>
-                        <dd class="copy-details cert-name"><h4 style="color: var(--v097-accent-text)">{{ .Details.CN }}</h4></dd>
+                        <dt class="copy-details"><div class="h4">Name: </div></dt>
+                        <dd class="copy-details cert-name"><div class="h4">{{ .Details.CN }}</div></dd>
                         {{end}}
                         <dt class="copy-details">{{t $.Lang "Status:"}} </dt>
                         <dd class="copy-details">{{if eq .EntryType "V"}}<span class="badge bg-success" style="font-size: 110%;" >{{t $.Lang "Valid"}}</span>{{else if eq .EntryType "R"}}<span class="badge bg-danger" style="font-size: 110%;">{{t $.Lang "Revoked"}}</span>{{else}}{{t $.Lang "Unknown"}}{{end}}</dd>
@@ -221,7 +220,7 @@
   <div class="col-md-12">
     <div class="card card-primary">
       <div class="card-header with-border">
-        <h3 class="card-title">{{t $.Lang "Create New Client Certificate"}}</h3>
+        <h2 class="card-title">{{t $.Lang "Create New Client Certificate"}}</h2>
         <div class="pull-left card-tools">
           {{template "common/collapse.html" $}}
         </div>
@@ -244,7 +243,7 @@
   <div class="modal-dialog">
     <div class="modal-content">
       <div class="modal-header">
-        <h4 class="modal-title">{{t $.Lang "Create Certificate"}}</h4>
+        <h2 class="modal-title h4">{{t $.Lang "Create Certificate"}}</h2>
         <button type="button" class="close" data-dismiss="modal" aria-label="{{t $.Lang "Close"}}">
         <span aria-hidden="true">&times;</span></button>
       </div>
@@ -345,7 +344,7 @@
 {{if .IsAdmin}}
 <div class="card card-default">
   <div class="card-header with-border">
-    <h3 class="card-title">{{t $.Lang "OpenVPN Server Control"}}</h3>
+    <h2 class="card-title">{{t $.Lang "OpenVPN Server Control"}}</h2>
     <div class="pull-left card-tools">
       {{template "common/collapse.html" $}}
     </div>

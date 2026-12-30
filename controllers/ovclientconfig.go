@@ -22,7 +22,7 @@ type OVClientConfigController struct {
 func (c *OVClientConfigController) NestPrepare() {
 	c.RequireAdmin()
 	c.Data["breadcrumbs"] = &BreadCrumbs{
-		Title: "OpenVPN Client configuration",
+		Title: "OpenVPN client configuration",
 	}
 }
 

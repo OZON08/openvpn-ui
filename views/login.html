@@ -22,7 +22,7 @@
 
   <div class="card">
     <div class="card-body login-card-body">
-      <p class="login-box-msg"><small>{{if .factor}}{{t $.Lang "Two-factor authentication"}}{{else}}{{t $.Lang "Sign in to start your session"}}{{end}}</small></p>
+      <h1 class="login-box-msg h6">{{if .factor}}{{t $.Lang "Two-factor authentication"}}{{else}}{{t $.Lang "Sign in to start your session"}}{{end}}</h1>
 
       {{if .error}}<div class="alert alert-danger" role="alert">{{.error}}</div>{{end}}
       {{template "common/alert.html" .}}

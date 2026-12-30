@@ -1,13 +1,12 @@
 {{ template "layout/base.html" . }}
 
 {{define "head"}}
-<title>{{t $.Lang "Client Settings"}}</title>
 {{end}}
 
 {{define "body"}}
 <div class="card card-primary">
   <div class="card-header with-border">
-    <h3 class="card-title">{{t $.Lang "Client configuration template for .opvn file"}}</h3>
+    <h2 class="card-title">{{t $.Lang "Client configuration template for .opvn file"}}</h2>
     <div class="pull-right card-tools">
       {{template "common/collapse.html" $}}
     </div>
@@ -190,7 +189,7 @@
   <div class="modal-dialog modal-lg" role="document">
     <div class="modal-content">
       <div class="modal-header">
-        <h4 class="modal-title">{{ .BeeSettings.OVConfigPath }}/config/client.conf</h4>
+        <h2 class="modal-title h4">{{ .BeeSettings.OVConfigPath }}/config/client.conf</h2>
         <button type="button" class="close" data-dismiss="modal" aria-label="{{t $.Lang "Close"}}">
           <span aria-hidden="true">&times;</span></button>
       </div>

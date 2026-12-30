@@ -1,13 +1,12 @@
 {{ template "layout/base.html" . }}
 
 {{define "head"}}
-<title>{{t $.Lang "UI Settings"}}</title>
 {{end}}
 
 {{define "body"}}
 <div class="card card-default">
   <div class="card-header with-border">
-    <h3 class="card-title">{{t $.Lang "OpenVPN UI settings"}}</h3>
+    <h2 class="card-title">{{t $.Lang "OpenVPN UI settings"}}</h2>
     <div class="pull-right card-tools">
       {{template "common/collapse.html" $}}
     </div>

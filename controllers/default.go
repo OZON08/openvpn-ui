@@ -20,7 +20,7 @@ func (c *MainController) NestPrepare() {
 		c.StopRun()
 	}
 	c.Data["breadcrumbs"] = &BreadCrumbs{
-		Title: "Status",
+		Title: "Home",
 	}
 }
 

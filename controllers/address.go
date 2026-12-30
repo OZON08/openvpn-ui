@@ -78,7 +78,7 @@ func (c *AddressController) NestPrepare() {
 	}) {
 		c.CustomAbort(http.StatusNotFound, "Not found")
 	}
-	c.Data["breadcrumbs"] = &BreadCrumbs{Title: "Certificates"}
+	c.Data["breadcrumbs"] = &BreadCrumbs{Title: "Change the static IP"}
 }
 
 func (c *AddressController) Get() {

@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`backup.sh` left out `server.conf` and `.env`**, so a restore did not bring back all settings and passwords. Please take the current script and make a new backup. The script now also refuses to restore from an incomplete backup, before it deletes anything, asks again if a restore would make revoked certificates valid, saves the PKI of a server without OpenVPN UI, copes with blanks in paths, and creates backups that only their owner can open.
 - **Screen readers and keyboard**: the menu, the buttons that collapse a card, the choice of the language and the tabs of the monitor now tell their name and state. The details in the list of certificates open with the keyboard, and links inside a text are underlined.
+- **Main heading on every page**, also on the login page. Until now screen readers found no start of the content, and the levels of the headings had gaps. The title of the browser tab now names the same page. For the certificates it said "Settings" before.
+- **API documentation**: the text was black on black in the dark theme. On a phone, this page and the one with Grafana were cut off.
 - Long titles on the start page, such as the German ones, were cut off. Now they wrap.
 - The start page waited up to 5 seconds if the signer did not answer. Now it waits at most 2.
 - The page of the certificates said that a revocation needs a restart. In fact the server refuses new connections at once, and a restart only ends a connection that is still open.

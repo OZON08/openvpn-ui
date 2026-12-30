@@ -1,7 +1,6 @@
 {{ template "layout/base.html" . }}
 
 {{define "head"}}
-<title>OpenVPN</title>
 {{end}}
 
 {{define "body"}}
@@ -22,7 +21,7 @@
 
       <!--TAB1-->
       <div class="tab-pane active" id="tab_1">
-        <h3>{{t $.Lang "Editing"}} {{ .Userinfo.Name }}{{t $.Lang "'s profile"}}</h3>{{ if .Userinfo.IsAdmin }}<span class="text-muted"> {{t $.Lang "You are administrator. Wow!"}}</span> {{ else }}{{ end }}
+        <h2 class="h4">{{t $.Lang "Editing"}} {{ .Userinfo.Name }}{{t $.Lang "'s profile"}}</h2>{{ if .Userinfo.IsAdmin }}<span class="text-muted"> {{t $.Lang "You are administrator. Wow!"}}</span> {{ else }}{{ end }}
         {{template "common/alert.html" .}}
         <form id="ProfileEdit" role="form" action="{{urlfor "ProfileController.Post"}}" method="post">
           <div class="card-body">
@@ -93,7 +92,7 @@
 
       <!--TAB2-->
       <div class="tab-pane" id="tab_2">
-        <h3>{{t $.Lang "Create new profile"}}</h3>
+        <h2 class="h4">{{t $.Lang "Create new profile"}}</h2>
         {{template "common/alert.html" .}}
         <form id="ProfileCreate" role="form" action="{{urlfor "ProfileController.Create"}}" method="post">
           {{ .xsrfdata }}
@@ -169,7 +168,7 @@
 
       <!--TAB3-->
       <div class="tab-pane" id="tab_3">
-        <h3>{{t $.Lang "Profiles management"}}</h3>
+        <h2 class="h4">{{t $.Lang "Profiles management"}}</h2>
         {{template "common/alert.html" .}}
         <form method="post" action="{{urlfor "ProfileController.RequireSecondFactor"}}" class="mb-3">
           {{.xsrfdata}}
@@ -279,7 +278,7 @@
         {{template "common/alert.html" .}}
 
         <div class="d-flex align-items-center mb-4">
-          <h3 class="mr-4 mb-0">{{t $.Lang "Certificate Assignments"}}</h3>
+          <h2 class="h4 mr-4 mb-0">{{t $.Lang "Certificate Assignments"}}</h2>
           <form method="post" action="/profile/cert/seed">
             {{.xsrfdata}}
             <button type="submit" class="btn btn-secondary btn-sm"
@@ -292,7 +291,7 @@
           {{t $.Lang "\"Seed from Login Names\" auto-assigns each cert to the user whose login matches the cert CN. Use this once after upgrading from a version without cert scoping."}}
         </p>
 
-        <h4>{{t $.Lang "Assign Certificate"}}</h4>
+        <h3 class="h5">{{t $.Lang "Assign Certificate"}}</h3>
         <form method="post" action="/profile/cert/assign">
           {{.xsrfdata}}
           <div class="form-row align-items-end mb-3">
@@ -318,7 +317,7 @@
           </div>
         </form>
 
-        <h4>{{t $.Lang "Current Assignments"}}</h4>
+        <h3 class="h5">{{t $.Lang "Current Assignments"}}</h3>
         <table class="table table-bordered">
           <thead>
             <tr><th>{{t $.Lang "User"}}</th><th>{{t $.Lang "Login"}}</th><th>{{t $.Lang "Assigned Certificates"}}</th></tr>
@@ -350,7 +349,7 @@
           </tbody>
         </table>
 
-        <h4 class="mt-4">{{t $.Lang "Transfer Certificate"}}</h4>
+        <h3 class="h5 mt-4">{{t $.Lang "Transfer Certificate"}}</h3>
         <p class="text-muted">{{t $.Lang "Moves a cert from one user to another in one atomic step."}}</p>
         <form method="post" action="/profile/cert/transfer">
           {{.xsrfdata}}

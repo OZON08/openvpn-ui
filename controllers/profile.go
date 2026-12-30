@@ -44,7 +44,7 @@ func (c *ProfileController) NestPrepare() {
 		c.StopRun()
 	}
 	c.Data["breadcrumbs"] = &BreadCrumbs{
-		Title: "Profile configuration",
+		Title: "Profile",
 	}
 }
 

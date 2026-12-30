@@ -11,7 +11,7 @@ func (c *APIDocsController) NestPrepare() {
 		c.StopRun()
 		return
 	}
-	c.Data["breadcrumbs"] = &BreadCrumbs{Title: "API Docs"}
+	c.Data["breadcrumbs"] = &BreadCrumbs{Title: "API documentation"}
 }
 
 func (c *APIDocsController) Get() {

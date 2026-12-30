@@ -1,7 +1,6 @@
 {{ template "layout/base.html" . }}
 
 {{define "head"}}
-<title>OpenVPN UI — Monitor</title>
 {{end}}
 
 {{define "body"}}
@@ -27,7 +26,7 @@
       <!-- ============= SESSIONS ============= -->
       <div class="tab-pane fade show active" id="tab-sessions" role="tabpanel">
         <div class="card card-default">
-          <div class="card-header"><h3 class="card-title">{{t $.Lang "Active sessions"}}</h3></div>
+          <div class="card-header"><h2 class="card-title">{{t $.Lang "Active sessions"}}</h2></div>
           <div class="card-body">
             {{if .ActiveSessions}}
             <div class="table-responsive"><table class="table no-margin">
@@ -51,7 +50,7 @@
         </div>
 
         <div class="card card-default">
-          <div class="card-header"><h3 class="card-title">{{t $.Lang "Recent sessions (last 50)"}}</h3></div>
+          <div class="card-header"><h2 class="card-title">{{t $.Lang "Recent sessions (last 50)"}}</h2></div>
           <div class="card-body">
             {{if .RecentSessions}}
             <div class="table-responsive"><table class="table no-margin">
@@ -80,7 +79,7 @@
       <!-- ============= USERS ============= -->
       <div class="tab-pane fade" id="tab-users" role="tabpanel">
         <div class="card card-default">
-          <div class="card-header"><h3 class="card-title">{{t $.Lang "Per-user traffic aggregates"}}</h3></div>
+          <div class="card-header"><h2 class="card-title">{{t $.Lang "Per-user traffic aggregates"}}</h2></div>
           <div class="card-body">
             {{if .UserAggregates}}
             <div class="table-responsive"><table class="table no-margin">
@@ -104,7 +103,7 @@
 
         <div class="card card-default" id="trafficHistoryRow" style="display:none;">
           <div class="card-header">
-            <h3 class="card-title">{{t $.Lang "Traffic history —"}} <span id="trafficCN"></span></h3>
+            <h2 class="card-title">{{t $.Lang "Traffic history —"}} <span id="trafficCN"></span></h2>
             <div class="card-tools">
               <select id="trafficRange" aria-label="{{t $.Lang "Time range"}}" class="form-control form-control-sm" onchange="loadTrafficHistory()">
                 <option value="7d">{{t $.Lang "Last 7 days"}}</option>
@@ -123,7 +122,7 @@
       <!-- ============= RETENTION ============= -->
       <div class="tab-pane fade" id="tab-retention" role="tabpanel">
         <div class="card card-default">
-          <div class="card-header"><h3 class="card-title">{{t $.Lang "Aggregation pipeline"}}</h3></div>
+          <div class="card-header"><h2 class="card-title">{{t $.Lang "Aggregation pipeline"}}</h2></div>
           <div class="card-body">
             <div class="table-responsive"><table class="table no-margin">
               <thead><tr><th>{{t $.Lang "Stage"}}</th><th>{{t $.Lang "Granularity"}}</th><th class="text-right">{{t $.Lang "Rows"}}</th><th class="text-right">{{t $.Lang "Size"}}</th><th>{{t $.Lang "Retention"}}</th></tr></thead>
@@ -151,7 +150,7 @@
       <!-- ============= INFLUXDB ============= -->
       <div class="tab-pane fade" id="tab-influx" role="tabpanel">
         <div class="card card-default">
-          <div class="card-header"><h3 class="card-title">{{t $.Lang "InfluxDB status"}}</h3></div>
+          <div class="card-header"><h2 class="card-title">{{t $.Lang "InfluxDB status"}}</h2></div>
           <div class="card-body">
             {{if .InfluxStatus}}
             <div class="row">
@@ -164,7 +163,7 @@
         </div>
 
         <div class="card card-default">
-          <div class="card-header"><h3 class="card-title">{{t $.Lang "Connection"}}</h3></div>
+          <div class="card-header"><h2 class="card-title">{{t $.Lang "Connection"}}</h2></div>
           <div class="card-body">
             <form method="post" action="/monitor/influx">
               {{ .xsrfdata }}
@@ -178,7 +177,7 @@
         </div>
 
         <div class="card card-default">
-          <div class="card-header"><h3 class="card-title">{{t $.Lang "client-disconnect webhook"}}</h3></div>
+          <div class="card-header"><h2 class="card-title">{{t $.Lang "client-disconnect webhook"}}</h2></div>
           <div class="card-body">
             <p>{{t $.Lang "OpenVPN calls this script on every disconnect, posting final byte counts to"}} <code>/api/v1/monitor/disconnect</code> {{t $.Lang "(authenticated via"}} <code>X-Monitor-Token</code>{{t $.Lang "). Pre-built script:"}} <a href="https://github.com/OZON08/openvpn-ui/blob/main/build/assets/client-disconnect.sh" target="_blank"><code>build/assets/client-disconnect.sh</code></a>{{t $.Lang ". Wire it into"}} <code>server.conf</code> {{t $.Lang "with:"}}</p>
 <pre>script-security 2
