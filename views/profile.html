@@ -58,15 +58,17 @@
               </div>
             </div>
 
+            {{if .Userinfo.Password}}
             <div class="form-group {{if field_error_exist .validation "Password" }}has-error{{end}}">
               <label class="col-form-label" for="password">{{t $.Lang "New Password"}}</label>
               <div class="input-group mb-3">
                 <div class="input-group-prepend">
                   <span class="input-group-text"><i class="fas fa-lock"></i></span>
                 </div>
-                <input type="password" class="form-control" id="password" name="Password" placeholder="{{t $.Lang "Enter password"}}">
+                <input type="password" class="form-control" id="password" name="Password" autocomplete="new-password" aria-describedby="password-hint">
                 <span class="text-muted"> {{template "common/fvalid.html" field_error_message .validation "Password" }}</span>
               </div>
+              <small id="password-hint" class="form-text text-muted">{{t $.Lang "At least 12 characters. Leave both fields empty to keep the password."}}</small>
             </div>
 
             <div class="form-group {{if field_error_exist .validation "Repassword" }}has-error{{end}}">
@@ -75,10 +77,11 @@
                 <div class="input-group-prepend">
                   <span class="input-group-text"><i class="fas fa-lock"></i></span>
                 </div>
-                <input type="password" class="form-control" id="Repassword" name="Repassword" placeholder="{{t $.Lang "Repeat password"}}">
+                <input type="password" class="form-control" id="Repassword" name="Repassword" autocomplete="new-password">
                 <span class="text-muted"> {{template "common/fvalid.html" field_error_message .validation "Repassword" }}</span>
               </div>
             </div>
+            {{end}}
 
             {{ .xsrfdata }}
           </div>

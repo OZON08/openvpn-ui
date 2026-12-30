@@ -29,6 +29,24 @@ func (u *NewUser) Valid(v *validation.Validation) {
 	}
 }
 
+// ownProfile is what users change about themselves. Empty password fields keep the password.
+type ownProfile struct {
+	Name       string `valid:"Required"`
+	Email      string `valid:"Required;Email"`
+	Password   string
+	Repassword string
+}
+
+func (p *ownProfile) Valid(v *validation.Validation) {
+	if p.Password == "" && p.Repassword == "" {
+		return
+	}
+	v.MinSize(p.Password, 12, "Password.MinSize")
+	if p.Password != p.Repassword {
+		_ = v.SetError("Repassword", "Passwords do not match")
+	}
+}
+
 type UserCertRow struct {
 	User  *models.User
 	Certs []string
@@ -80,23 +98,27 @@ func (c *ProfileController) Post() {
 	user.Login = c.Userinfo.Login
 	c.Data["profile"] = user
 
-	if vMap := validateUser(user); vMap != nil {
+	if c.Userinfo.Password == "" { // an account without a password does not get one here
+		user.Password, user.Repassword = "", ""
+	}
+	if vMap := validate(&ownProfile{user.Name, user.Email, user.Password, user.Repassword}); vMap != nil {
 		c.Data["validation"] = vMap
 		c.List()
 		return
 	}
 
-	hash, err := passlib.Hash(user.Password)
-	if err != nil {
-		flash.Error("%s", c.T("Unable to hash password"))
-		flash.Store(&c.Controller)
-		return
+	if user.Password != "" {
+		hash, err := passlib.Hash(user.Password)
+		if err != nil {
+			flash.Error("%s", c.T("Unable to hash password"))
+			flash.Store(&c.Controller)
+			return
+		}
+		c.Userinfo.Password = hash
 	}
 	c.Userinfo.Email = user.Email
 	c.Userinfo.Name = user.Name
-	c.Userinfo.Password = hash
-	o := orm.NewOrm()
-	if _, err := o.Update(c.Userinfo); err != nil {
+	if err := c.Userinfo.Update("Name", "Email", "Password", "Updated"); err != nil {
 		flash.Error("%s", err.Error())
 	} else {
 		flash.Success("%s", c.T("Profile has been updated!"))
@@ -106,22 +128,9 @@ func (c *ProfileController) Post() {
 	c.List()
 }
 
-func validateUser(user models.User) map[string]map[string]string {
+func validate(form any) map[string]map[string]string {
 	valid := validation.Validation{}
-	b, err := valid.Valid(&user)
-	if err != nil {
-		logs.Error(err)
-		return nil
-	}
-	if !b {
-		return lib.CreateValidationMap(valid)
-	}
-	return nil
-}
-
-func validateNewUser(nuser NewUser) map[string]map[string]string {
-	valid := validation.Validation{}
-	b, err := valid.Valid(&nuser)
+	b, err := valid.Valid(form)
 	if err != nil {
 		logs.Error(err)
 		return nil
@@ -161,7 +170,7 @@ func (c *ProfileController) Create() {
 		return
 	}
 
-	if vMap := validateNewUser(uParams); vMap != nil {
+	if vMap := validate(&uParams); vMap != nil {
 		c.Data["validation"] = vMap
 		c.List()
 		return

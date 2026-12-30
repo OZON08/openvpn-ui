@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/beego/beego/v2/client/orm"
-	"github.com/beego/beego/v2/core/validation"
 )
 
 type User struct {
@@ -21,12 +20,6 @@ type User struct {
 	Created       time.Time `orm:"auto_now_add;type(datetime)"`
 	Updated       time.Time `orm:"auto_now;type(datetime)"`
 	Allowed       bool      `orm:"default(false)" form:"Allowed" valid:"Required;"`
-}
-
-func (u *User) Valid(v *validation.Validation) {
-	if u.Password != u.Repassword {
-		_ = v.SetError("Repassword", "Passwords do not match")
-	}
 }
 
 func (u *User) Insert() error {
