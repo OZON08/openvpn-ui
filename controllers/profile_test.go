@@ -29,7 +29,7 @@ func TestProfileKeepsThePassword(t *testing.T) {
 		t.Errorf("without a new password: name %q, password changed: %v", saved.Name, saved.Password != user.Password)
 	}
 	for _, bad := range [][2]string{{"elevenchars", "elevenchars"}, {testPassword + "1", testPassword + "2"}, {"", testPassword}, {testPassword + "1", ""}} {
-		if saved, page := save("Refused", bad[0], bad[1]); saved.Name != "Renamed" || saved.Password != user.Password || !strings.Contains(page, "fa-times-circle-o") {
+		if saved, page := save("Refused", bad[0], bad[1]); saved.Name != "Renamed" || saved.Password != user.Password || !strings.Contains(page, `class="field-error"`) {
 			t.Errorf("the passwords %q are accepted, or without a message", bad)
 		}
 	}

@@ -260,7 +260,7 @@ func TestAdministratorChoosesTheLogin(t *testing.T) {
 		return w
 	}
 	for _, bad := range [][2]string{{"", ""}, {"elevenchars", "elevenchars"}, {testPassword, testPassword + "x"}} {
-		if w := change(admin, "password", bad[0], bad[1]); user.Password != "" || w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "fa-times-circle-o") {
+		if w := change(admin, "password", bad[0], bad[1]); user.Password != "" || w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `class="field-error"`) {
 			t.Errorf("password %q: status %d, stored: %v", bad, w.Code, user.Password != "")
 		}
 	}

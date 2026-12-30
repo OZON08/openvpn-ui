@@ -10,39 +10,25 @@ import (
 	"github.com/beego/beego/v2/core/validation"
 )
 
-// CreateValidationMap ranslates validation structure to map
-// that can be easly presented in template
-func CreateValidationMap(valid validation.Validation) map[string]map[string]string {
-	v := make(map[string]map[string]string)
-	/*
-			{
-				"email": {
-					"Requrired" : "Can not be empty"
-				},
-				"password" :{
-
-			  }
-		  }
-	*/
-	for _, err := range valid.Errors {
-		logs.Notice(err.Key, err.Message)
-		k := strings.Split(err.Key, ".")
-		var field, errorType string
-		if len(k) > 1 {
-			field = k[0]
-			errorType = k[1]
-		} else {
-			field = err.Key
-			errorType = " "
+// FieldMessages returns the first problem of each field, in the language of the user.
+func FieldMessages(lang string, errors []*validation.Error) map[string]string {
+	messages := make(map[string]string)
+	for _, err := range errors {
+		if _, ok := messages[err.Field]; ok {
+			continue
 		}
-		logs.Error(field)
-		if _, ok := v[field]; !ok {
-			v[field] = make(map[string]string)
+		switch err.Name {
+		case "Required":
+			messages[err.Field] = Translate(lang, "Please fill in this field.")
+		case "Email":
+			messages[err.Field] = Translate(lang, "Please enter a valid email address, for example name@example.org.")
+		case "MinSize":
+			messages[err.Field] = fmt.Sprintf(Translate(lang, "Please enter at least %d characters."), err.LimitValue)
+		default:
+			messages[err.Field] = Translate(lang, err.Message)
 		}
-		v[field][errorType] = err.Message
 	}
-	return v
-
+	return messages
 }
 
 // Dump any structure as json string

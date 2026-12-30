@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/beego/beego/v2/core/logs"
-	"github.com/beego/beego/v2/core/validation"
 	"github.com/beego/beego/v2/server/web"
 	clientconfig "github.com/OZON08/openvpn-server-config/client/client-config"
 	"github.com/OZON08/openvpn-ui/lib"
@@ -188,9 +187,7 @@ func (c *CertificatesController) Post() {
 		flash.Error("%s", err.Error())
 		flash.Store(&c.Controller)
 	} else {
-		if vMap := validateCertParams(cParams); vMap != nil {
-			c.Data["validation"] = vMap
-		} else {
+		if c.isValid(&cParams) {
 			// The name can be free again after a removal. Its former owner must not get this certificate.
 			if err := clearFreeCertName(cParams.Name); err != nil {
 				logs.Error(err)
@@ -291,19 +288,6 @@ func (c *CertificatesController) Renew() {
 		c.audit("cert.renew", name)
 	}
 	c.redirectWithFlash(flash, c.URLFor("CertificatesController.Get"))
-}
-
-func validateCertParams(cert NewCertParams) map[string]map[string]string {
-	valid := validation.Validation{}
-	b, err := valid.Valid(&cert)
-	if err != nil {
-		logs.Error(err)
-		return nil
-	}
-	if !b {
-		return lib.CreateValidationMap(valid)
-	}
-	return nil
 }
 
 // clearFreeCertName removes the assignments and the address of a name no listed certificate uses.

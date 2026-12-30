@@ -9,8 +9,8 @@
 <div class="card">
   <div class="card-header d-flex p-0">
     <ul class="nav nav-pills ml-left p-2">
-      <li class="nav-item"><a class="nav-link active" href="#tab_1" data-toggle="tab">{{t $.Lang "Edit own Profile"}}</a></li>
-      {{ if .Userinfo.IsAdmin }} <li class="nav-item"><a class="nav-link" href="#tab_2" data-toggle="tab">{{t $.Lang "Creating new Profiles"}}</a></li> {{ else }}{{ end }}
+      <li class="nav-item"><a class="nav-link{{if not .newUser}} active{{end}}" href="#tab_1" data-toggle="tab">{{t $.Lang "Edit own Profile"}}</a></li>
+      {{ if .Userinfo.IsAdmin }} <li class="nav-item"><a class="nav-link{{if .newUser}} active{{end}}" href="#tab_2" data-toggle="tab">{{t $.Lang "Creating new Profiles"}}</a></li> {{ else }}{{ end }}
       {{ if .Userinfo.IsAdmin }} <li class="nav-item"><a class="nav-link" href="#tab_3" data-toggle="tab">{{t $.Lang "Managing Profiles"}}</a></li> {{ else }}{{ end }}
       {{ if .Userinfo.IsAdmin }} <li class="nav-item"><a class="nav-link" href="#tab_4" data-toggle="tab">{{t $.Lang "Certificate Assignments"}}</a></li> {{ end }}
       <li class="nav-item"><a class="nav-link" href="{{urlfor "TwoFactorController.Get"}}">{{t $.Lang "Two-factor authentication"}}</a></li>
@@ -20,7 +20,7 @@
     <div class="tab-content">
 
       <!--TAB1-->
-      <div class="tab-pane active" id="tab_1">
+      <div class="tab-pane{{if not .newUser}} active{{end}}" id="tab_1">
         <h2 class="h4">{{t $.Lang "Editing"}} {{ .Userinfo.Name }}{{t $.Lang "'s profile"}}</h2>{{ if .Userinfo.IsAdmin }}<span class="text-muted"> {{t $.Lang "You are administrator. Wow!"}}</span> {{ else }}{{ end }}
         {{template "common/alert.html" .}}
         <form id="ProfileEdit" role="form" action="{{urlfor "ProfileController.Post"}}" method="post">
@@ -36,51 +36,51 @@
               </div>
             </div>
 
-            <div class="form-group {{if field_error_exist .validation "Name" }}has-error{{end}}">
+            <div class="form-group">
               <label class="col-form-label" for="name">Name</label>
               <div class="input-group mb-3">
                 <div class="input-group-prepend">
                   <span class="input-group-text"><i class="fas fa-user-plus"></i></span>
                 </div>
-                <input type="text" class="form-control" id="name" name="Name" placeholder="{{t $.Lang "Enter name"}}" value="{{ .profile.Name }}">
-                <span class="text-muted"> {{template "common/fvalid.html" field_error_message .validation "Name" }}</span>
+                <input type="text" class="form-control" id="name" name="Name" placeholder="{{t $.Lang "Enter name"}}" value="{{ .profile.Name }}" {{field_state .validation "Name" "name"}}>
               </div>
+              {{field_error .validation "Name" "name"}}
             </div>
 
-            <div class="form-group {{if field_error_exist .validation "Email" }}has-error{{end}}">
+            <div class="form-group">
               <label class="col-form-label" for="email">{{t $.Lang "Email address"}}</label>
               <div class="input-group mb-3">
                 <div class="input-group-prepend">
                   <span class="input-group-text"><i class="fas fa-envelope"></i></span>
                 </div>
-                <input type="email" class="form-control" id="email" name="Email" placeholder="{{t $.Lang "Enter email"}}" value="{{ .profile.Email }}"{{if .ownOpenID}} readonly aria-describedby="email-help"{{end}}>
-                <span class="text-muted"> {{template "common/fvalid.html" field_error_message .validation "Email" }}</span>
+                <input type="email" class="form-control" id="email" name="Email" placeholder="{{t $.Lang "Enter email"}}" value="{{ .profile.Email }}"{{if .ownOpenID}} readonly {{field_state .validation "Email" "email" "email-help"}}{{else}} {{field_state .validation "Email" "email"}}{{end}}>
               </div>
+              {{field_error .validation "Email" "email"}}
               {{if .ownOpenID}}<small id="email-help" class="form-text text-muted">{{t $.Lang "You log in with OpenID. Only an administrator can change the address."}}</small>{{end}}
             </div>
 
             {{if .Userinfo.Password}}
-            <div class="form-group {{if field_error_exist .validation "Password" }}has-error{{end}}">
+            <div class="form-group">
               <label class="col-form-label" for="password">{{t $.Lang "New Password"}}</label>
               <div class="input-group mb-3">
                 <div class="input-group-prepend">
                   <span class="input-group-text"><i class="fas fa-lock"></i></span>
                 </div>
-                <input type="password" class="form-control" id="password" name="Password" autocomplete="new-password" aria-describedby="password-hint">
-                <span class="text-muted"> {{template "common/fvalid.html" field_error_message .validation "Password" }}</span>
+                <input type="password" class="form-control" id="password" name="Password" autocomplete="new-password" {{field_state .validation "Password" "password" "password-hint"}}>
               </div>
+              {{field_error .validation "Password" "password"}}
               <small id="password-hint" class="form-text text-muted">{{t $.Lang "At least 12 characters. Leave both fields empty to keep the password."}}</small>
             </div>
 
-            <div class="form-group {{if field_error_exist .validation "Repassword" }}has-error{{end}}">
+            <div class="form-group">
               <label class="col-form-label" for="Repassword">{{t $.Lang "Repeat password"}}</label>
               <div class="input-group mb-3">
                 <div class="input-group-prepend">
                   <span class="input-group-text"><i class="fas fa-lock"></i></span>
                 </div>
-                <input type="password" class="form-control" id="Repassword" name="Repassword" autocomplete="new-password">
-                <span class="text-muted"> {{template "common/fvalid.html" field_error_message .validation "Repassword" }}</span>
+                <input type="password" class="form-control" id="Repassword" name="Repassword" autocomplete="new-password" {{field_state .validation "Repassword" "Repassword"}}>
               </div>
+              {{field_error .validation "Repassword" "Repassword"}}
             </div>
             {{end}}
 
@@ -95,7 +95,7 @@
       
 
       <!--TAB2-->
-      <div class="tab-pane" id="tab_2">
+      <div class="tab-pane{{if .newUser}} active{{end}}" id="tab_2">
         <h2 class="h4">{{t $.Lang "Create new profile"}}</h2>
         {{template "common/alert.html" .}}
         <form id="ProfileCreate" role="form" action="{{urlfor "ProfileController.Create"}}" method="post">
@@ -108,36 +108,37 @@
                 <div class="input-group-prepend">
                   <span class="input-group-text"><i class="fas fa-user"></i></span>
                 </div>
-                <input type="text" class="form-control" id="newlogin" name="NewLogin" placeholder="{{t $.Lang "Enter login"}}">
+                <input type="text" class="form-control" id="newlogin" name="NewLogin" placeholder="{{t $.Lang "Enter login"}}" value="{{with .newUser}}{{.Login}}{{end}}" {{field_state .validation "NewLogin" "newlogin"}}>
               </div>
+              {{field_error .validation "NewLogin" "newlogin"}}
             </div>
 
-            <div class="custom-control custom-checkbox form-group {{if field_error_exist .validation "IsAdmin" }}has-error{{end}}">
-              <input class="custom-control-input custom-control-input-danger" type="checkbox" id="isadmin" name="IsAdmin">
+            <div class="custom-control custom-checkbox form-group">
+              <input class="custom-control-input custom-control-input-danger" type="checkbox" id="isadmin" name="IsAdmin"{{with .newUser}}{{if .IsAdmin}} checked{{end}}{{end}}>
               <label for="isadmin" class="custom-control-label" style="color: var(--v097-danger-text);">{{t $.Lang "This user is Admin."}}</label> <span class="text-muted"> 
                 &nbsp; {{t $.Lang "Not Admins can maintain Certificates, view Logs and Connections. Server configuration and User management is not accessible."}}</span>
             </div>
 
-            <div class="form-group {{if field_error_exist .validation "NewName" }}has-error{{end}}">
+            <div class="form-group">
               <label class="col-form-label" for="newname">Name</label>
               <div class="input-group mb-3">
                 <div class="input-group-prepend">
                   <span class="input-group-text"><i class="fas fa-user-plus"></i></span>
                 </div>
-                <input type="text" class="form-control" id="newname" name="NewName" placeholder="{{t $.Lang "Enter name"}}">
-                <span class="text-muted"> {{template "common/fvalid.html" field_error_message .validation "NewName" }}</span>
+                <input type="text" class="form-control" id="newname" name="NewName" placeholder="{{t $.Lang "Enter name"}}" value="{{with .newUser}}{{.Name}}{{end}}" {{field_state .validation "NewName" "newname"}}>
               </div>
+              {{field_error .validation "NewName" "newname"}}
             </div>
 
-            <div class="form-group {{if field_error_exist .validation "NewEmail" }}has-error{{end}}">
+            <div class="form-group">
               <label class="col-form-label" for="newemail">{{t $.Lang "Email address"}}</label>
               <div class="input-group mb-3">
                 <div class="input-group-prepend">
                   <span class="input-group-text"><i class="fa fa-envelope"></i></span>
                 </div>
-                <input type="email" class="form-control" id="newemail" name="NewEmail" placeholder="{{t $.Lang "Enter email"}}">
-                <span class="text-muted"> {{template "common/fvalid.html" field_error_message .validation "NewEmail" }}</span>
+                <input type="email" class="form-control" id="newemail" name="NewEmail" placeholder="{{t $.Lang "Enter email"}}" value="{{with .newUser}}{{.Email}}{{end}}" {{field_state .validation "NewEmail" "newemail"}}>
               </div>
+              {{field_error .validation "NewEmail" "newemail"}}
             </div>
 
             {{template "common/login-method.html" .}}

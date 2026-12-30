@@ -9,6 +9,7 @@ import (
 
 	mi "github.com/OZON08/openvpn-server-config/server/mi"
 	"github.com/beego/beego/v2/core/logs"
+	"github.com/beego/beego/v2/core/validation"
 	"github.com/beego/beego/v2/server/web"
 	"github.com/OZON08/openvpn-ui/lib"
 	"github.com/OZON08/openvpn-ui/models"
@@ -116,6 +117,20 @@ func (c *BaseController) RequireAdmin() {
 func (c *BaseController) T(text string) string {
 	lang, _ := c.Data["Lang"].(string)
 	return lib.Translate(lang, text)
+}
+
+// isValid checks a form. The template shows a message at each wrong field.
+func (c *BaseController) isValid(form any) bool {
+	check := validation.Validation{}
+	ok, err := check.Valid(form)
+	if err != nil {
+		logs.Error(err)
+	}
+	if !ok {
+		lang, _ := c.Data["Lang"].(string)
+		c.Data["validation"] = lib.FieldMessages(lang, check.Errors)
+	}
+	return ok
 }
 
 // trustedProxies is read at the first request, when the configuration is loaded.
