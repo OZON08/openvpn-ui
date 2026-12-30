@@ -31,6 +31,7 @@ OpenVPN server web administration interface — quick to deploy, easy to use.
 - Admin credentials passed via environment variables
 - Google OAuth 2.0 login support
 - Alpine Linux base, Go 1.27.5, Beego 2.3.10, EasyRSA 3.x, OpenSSL 3.x
+- **v0.13.1**: Security fix. If no administrator password was set at the first start, anybody could log in as administrator with an empty one.
 - **v0.13.0**: The CA key can move to a container of its own without a network. OpenVPN UI can then only ask it to sign and to revoke, but never read the key. Optional, all certificates stay valid. **Change the image tag from `0.12` to `0.13`, the tag `0.12` gets no more updates.**
 - **v0.12.1**: Bugfix release — OpenVPN UI renews the certificate revocation list in time. After its 180 days, the server refused every client.
 - **v0.12.0**: Access rights for each IP range — home network and internet, only the home network, or only the internet. They apply within seconds and disconnect nobody. **Change the image tag from `0.11` to `0.12`, and the one of `openvpn-server` from `0.6` to `0.7`. The old tags get no more updates.**

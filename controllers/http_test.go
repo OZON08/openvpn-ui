@@ -417,6 +417,21 @@ func TestAuditLogIgnoresForgedAddresses(t *testing.T) {
 	}
 }
 
+// Earlier versions created an administrator with an empty password if none was set.
+func TestLoginNeedsAPassword(t *testing.T) {
+	user := addUser(t, "no-password", true)
+	hash, err := passlib.Hash("")
+	must(err)
+	user.Password = hash
+	must(user.Update("Password"))
+	b := &browser{t: t, cookies: map[string]*http.Cookie{}}
+	b.do(http.MethodGet, "/login", nil)
+	b.do(http.MethodPost, "/login", url.Values{"login": {"no-password"}, "password": {""}})
+	if w := b.do(http.MethodGet, "/settings", nil); w.Code == http.StatusOK {
+		t.Error("the login without a password works")
+	}
+}
+
 func TestLoginErrorIsTranslated(t *testing.T) {
 	must(lib.LoadTranslations("../conf/locale"))
 	for lang, want := range map[string]string{

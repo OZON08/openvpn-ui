@@ -63,24 +63,36 @@ func InitDB() {
 	}
 }
 
+// CreateDefaultUsers creates the first administrator. Without a password in the environment nobody can log in with a
+// password, only LDAP or Google can. A later start with a password sets it, but never replaces another one.
 func CreateDefaultUsers() {
-	hash, err := passlib.Hash(os.Getenv("OPENVPN_ADMIN_PASSWORD"))
+	login, password := os.Getenv("OPENVPN_ADMIN_USERNAME"), os.Getenv("OPENVPN_ADMIN_PASSWORD")
+	admin := User{Id: 1, Login: login, IsAdmin: true, Name: "Administrator", Email: "root@localhost"}
+	created, _, err := orm.NewOrm().ReadOrCreate(&admin, "Id")
 	if err != nil {
+		logs.Error("The administrator cannot be read or created:", err)
+		return
+	}
+	if created {
+		logs.Info("Default admin account created")
+	}
+	// Earlier versions stored the hash of an empty password
+	if admin.Password != "" {
+		if _, err := passlib.Verify("", admin.Password); err != nil {
+			return
+		}
+	}
+	admin.Password = ""
+	if password == "" {
+		logs.Warning("The administrator has no password, so only a login with LDAP or Google works. To set one, set OPENVPN_ADMIN_USERNAME and OPENVPN_ADMIN_PASSWORD and create the container again.")
+	} else if admin.Password, err = passlib.Hash(password); err != nil {
 		logs.Error("Unable to hash password", err)
 	}
-	user := User{
-		Id:       1,
-		Login:    os.Getenv("OPENVPN_ADMIN_USERNAME"),
-		IsAdmin:  true,
-		Name:     "Administrator",
-		Email:    "root@localhost",
-		Password: hash,
+	if admin.Login == "" {
+		admin.Login = login
 	}
-	o := orm.NewOrm()
-	if created, _, err := o.ReadOrCreate(&user, "Name"); err == nil {
-		if created {
-			logs.Info("Default admin account created")
-		}
+	if err := admin.Update("Login", "Password"); err != nil {
+		logs.Error(err)
 	}
 }
 
