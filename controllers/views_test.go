@@ -269,3 +269,28 @@ func TestLinksInTextsAreUnderlined(t *testing.T) {
 		t.Error("no links found")
 	}
 }
+
+// The keyboard can only scroll an area that takes the focus, and its name tells screen readers what it is (WCAG 2.1.1, 4.1.2).
+func TestScrollableAreasTakeTheFocus(t *testing.T) {
+	area := regexp.MustCompile(`<[^<>]*(table-responsive|overflow:\s*auto)[^<>]*>`)
+	scrollable := regexp.MustCompile(`<div class="table-responsive"[^>]*>\s*$`)
+	name := regexp.MustCompile(`\saria-label(ledby)?="[^"]+"`)
+	files, _ := filepath.Glob(filepath.Join("..", "views", "*.html"))
+	for _, file := range files {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		page := templateCode.ReplaceAllString(string(raw), "X")
+		for _, tag := range area.FindAllString(page, -1) {
+			if !strings.Contains(tag, ` tabindex="0"`) || !strings.Contains(tag, ` role="region"`) || !name.MatchString(tag) {
+				t.Errorf("%s: no focus, role or name: %s", file, tag)
+			}
+		}
+		for before, rest, found := strings.Cut(page, "<table"); found; before, rest, found = strings.Cut(rest, "<table") {
+			if !scrollable.MatchString(before) {
+				t.Errorf("%s: a table outside of an area that scrolls: %.60s", file, rest)
+			}
+		}
+	}
+}

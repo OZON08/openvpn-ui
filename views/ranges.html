@@ -44,7 +44,7 @@
     <p>{{if .Server}}{{t $.Lang "Network of the server, also for dynamic addresses."}}{{else}}{{t $.Lang "Additional network, only for static addresses."}}{{end}}
        {{if .Access}}<br>{{.Access}}{{end}}</p>
     {{if .Ranges}}
-    <div class="table-responsive">
+    <div class="table-responsive" role="region" aria-label="{{t $.Lang "Network"}} {{.Network}}" tabindex="0">
       <table class="table">
         <thead><tr>
           <th scope="col">Name</th><th scope="col">{{t $.Lang "Addresses"}}</th><th scope="col">{{t $.Lang "Access rights"}}</th><th scope="col">{{t $.Lang "Taken"}}</th><th scope="col">{{t $.Lang "Description"}}</th><th scope="col">{{t $.Lang "Actions"}}</th>
@@ -75,7 +75,7 @@
   <div class="card-header"><h2 class="card-title">{{t $.Lang "Ranges without a network"}}</h2></div>
   <div class="card-body">
     <p>{{t $.Lang "These ranges are in no network of the server and offer no addresses."}} {{t $.Lang "Clients keep their addresses."}}</p>
-    <div class="table-responsive">
+    <div class="table-responsive" role="region" aria-label="{{t $.Lang "Ranges without a network"}}" tabindex="0">
       <table class="table">
         <thead><tr>
           <th scope="col">Name</th><th scope="col">{{t $.Lang "Addresses"}}</th><th scope="col">{{t $.Lang "Description"}}</th><th scope="col">{{t $.Lang "Actions"}}</th>

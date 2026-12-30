@@ -245,6 +245,7 @@ body.dark-mode .brand-image { filter: invert(1); box-shadow: none !important; }
 .table tbody tr:hover { background: rgba(99,102,241,.04) !important; }
 /* Positioned, so that the texts for screen readers stay inside the area that scrolls */
 .table-responsive { border-radius: var(--v097-radius-sm); overflow-x: auto; position: relative; }
+[role="region"][tabindex]:focus-visible { outline: 2px solid var(--v097-accent-text); outline-offset: -2px; }
 
 /* ---------- Badges ---------- */
 .badge {

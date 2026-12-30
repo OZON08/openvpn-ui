@@ -29,7 +29,7 @@
           <div class="card-header"><h2 class="card-title">{{t $.Lang "Active sessions"}}</h2></div>
           <div class="card-body">
             {{if .ActiveSessions}}
-            <div class="table-responsive"><table class="table no-margin">
+            <div class="table-responsive" role="region" aria-label="{{t $.Lang "Active sessions"}}" tabindex="0"><table class="table no-margin">
               <thead><tr><th>{{t $.Lang "Common Name"}}</th><th>{{t $.Lang "Real IP"}}</th><th>{{t $.Lang "Virtual IP"}}</th><th>{{t $.Lang "Connected Since (UTC)"}}</th><th class="text-right">{{t $.Lang "KB In"}}</th><th class="text-right">{{t $.Lang "KB Out"}}</th><th>{{t $.Lang "History"}}</th></tr></thead>
               <tbody>
                 {{range .ActiveSessions}}
@@ -53,7 +53,7 @@
           <div class="card-header"><h2 class="card-title">{{t $.Lang "Recent sessions (last 50)"}}</h2></div>
           <div class="card-body">
             {{if .RecentSessions}}
-            <div class="table-responsive"><table class="table no-margin">
+            <div class="table-responsive" role="region" aria-label="{{t $.Lang "Recent sessions (last 50)"}}" tabindex="0"><table class="table no-margin">
               <thead><tr><th>CN</th><th>Status</th><th>{{t $.Lang "Real IP"}}</th><th>{{t $.Lang "VPN IP"}}</th><th>{{t $.Lang "Connected"}}</th><th>{{t $.Lang "Disconnected"}}</th><th class="text-right">{{t $.Lang "Duration"}}</th><th class="text-right">{{t $.Lang "KB In"}}</th><th class="text-right">{{t $.Lang "KB Out"}}</th></tr></thead>
               <tbody>
                 {{range .RecentSessions}}
@@ -82,7 +82,7 @@
           <div class="card-header"><h2 class="card-title">{{t $.Lang "Per-user traffic aggregates"}}</h2></div>
           <div class="card-body">
             {{if .UserAggregates}}
-            <div class="table-responsive"><table class="table no-margin">
+            <div class="table-responsive" role="region" aria-label="{{t $.Lang "Per-user traffic aggregates"}}" tabindex="0"><table class="table no-margin">
               <thead><tr><th>{{t $.Lang "Common Name"}}</th><th class="text-right">{{t $.Lang "Sessions"}}</th><th class="text-right">{{t $.Lang "Total KB In"}}</th><th class="text-right">{{t $.Lang "Total KB Out"}}</th><th>{{t $.Lang "Last seen"}}</th><th></th></tr></thead>
               <tbody>
                 {{range .UserAggregates}}
@@ -103,7 +103,7 @@
 
         <div class="card card-default" id="trafficHistoryRow" style="display:none;">
           <div class="card-header">
-            <h2 class="card-title">{{t $.Lang "Traffic history —"}} <span id="trafficCN"></span></h2>
+            <h2 class="card-title" id="traffic-title">{{t $.Lang "Traffic history —"}} <span id="trafficCN"></span></h2>
             <div class="card-tools">
               <select id="trafficRange" aria-label="{{t $.Lang "Time range"}}" class="form-control form-control-sm" onchange="loadTrafficHistory()">
                 <option value="7d">{{t $.Lang "Last 7 days"}}</option>
@@ -114,7 +114,7 @@
             </div>
           </div>
           <div class="card-body">
-            <pre id="trafficJson" style="max-height:400px; overflow:auto;"></pre>
+            <pre id="trafficJson" role="region" aria-labelledby="traffic-title" tabindex="0" style="max-height:400px; overflow:auto;"></pre>
           </div>
         </div>
       </div>
@@ -124,7 +124,7 @@
         <div class="card card-default">
           <div class="card-header"><h2 class="card-title">{{t $.Lang "Aggregation pipeline"}}</h2></div>
           <div class="card-body">
-            <div class="table-responsive"><table class="table no-margin">
+            <div class="table-responsive" role="region" aria-label="{{t $.Lang "Aggregation pipeline"}}" tabindex="0"><table class="table no-margin">
               <thead><tr><th>{{t $.Lang "Stage"}}</th><th>{{t $.Lang "Granularity"}}</th><th class="text-right">{{t $.Lang "Rows"}}</th><th class="text-right">{{t $.Lang "Size"}}</th><th>{{t $.Lang "Retention"}}</th></tr></thead>
               <tbody>
                 {{if .RetentionStages}}
