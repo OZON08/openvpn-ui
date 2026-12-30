@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strings"
 
 	"github.com/beego/beego/v2/client/orm"
 	"github.com/beego/beego/v2/core/logs"
@@ -97,6 +98,11 @@ func authenticateLdap(login, password string) (*models.User, error) {
 	user := &models.User{Login: login}
 	err = user.Read("Login")
 	if err == orm.ErrNoRows {
+		// Name and address must be unique too. The user can change both on the profile page.
+		user.Name, user.Email = login, login
+		if !strings.Contains(login, "@") {
+			user.Email += "@localhost"
+		}
 		err = user.Insert()
 	}
 	if err != nil {

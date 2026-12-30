@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Long titles on the start page, such as the German ones, were cut off. Now they wrap.
 - The start page waited up to 5 seconds if the signer did not answer. Now it waits at most 2.
 - The page of the certificates said that a revocation needs a restart. In fact the server refuses new connections at once, and a restart only ends a connection that is still open.
+- **Profile page**: changing the name or the email address no longer needs a new password. Accounts without a password, for example of the Google login, do not get one there.
+- **LDAP**: only the first new user could log in. Every further one was refused, unless an administrator had created the account before.
 - The buttons that copy the VPN address of a client on the start page did nothing. Now they copy it and say so.
 
 ## [0.13.1] - 2026-12-30
