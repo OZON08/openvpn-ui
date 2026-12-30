@@ -50,6 +50,7 @@ func InitDB() {
 		new(SecondFactor),
 		new(RecoveryCode),
 		new(LoginPolicy),
+		new(OpenIDAccount),
 		new(IPRange),
 	)
 

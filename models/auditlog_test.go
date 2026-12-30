@@ -17,7 +17,7 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	_ = orm.RegisterDataBase("default", "sqlite3", "file:"+filepath.Join(dir, "data.db"))
-	orm.RegisterModel(new(AuditLog), new(VpnSession), new(User), new(UserCertificate), new(SecondFactor), new(RecoveryCode), new(LoginPolicy))
+	orm.RegisterModel(new(AuditLog), new(VpnSession), new(User), new(UserCertificate), new(SecondFactor), new(RecoveryCode), new(LoginPolicy), new(OpenIDAccount))
 	if err := orm.RunSyncdb("default", false, false); err != nil {
 		panic(err)
 	}
