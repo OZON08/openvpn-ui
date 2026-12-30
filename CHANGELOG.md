@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The page of the certificates said that a revocation needs a restart. In fact the server refuses new connections at once, and a restart only ends a connection that is still open.
 - **Profile page**: changing the name or the email address no longer needs a new password. Accounts without a password, for example of the Google login, do not get one there.
 - **Messages next to form fields** were in English and technical in the German interface too, for example `MinSize: Password Minimum size is 12`. Now they say in the chosen language what to do, stand below the field, and screen readers read them with it. If a new profile has a mistake, its tab stays open and keeps the input, except the passwords.
+- Links inside help texts are underlined. Until now only their color showed them.
 - **LDAP**: only the first new user could log in. Every further one was refused, unless an administrator had created the account before.
 - The buttons that copy the VPN address of a client on the start page did nothing. Now they copy it and say so.
 

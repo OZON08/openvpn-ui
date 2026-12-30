@@ -29,7 +29,7 @@
       {{template "common/alert.html" .}}
       <form role="form" action="{{urlfor "EasyRSAConfigController.Post"}}" method="post">
 
-        <span>{{t $.Lang "EasyRSA vars reference with description for every parameter can be found"}}<a href="https://github.com/OpenVPN/easy-rsa/blob/master/doc/EasyRSA-Advanced.md#environmental-variables-reference" target="_blank"> {{t $.Lang "here"}}</a>.</span><br><br>
+        <p>{{t $.Lang "EasyRSA vars reference with description for every parameter can be found"}} <a href="https://github.com/OpenVPN/easy-rsa/blob/master/doc/EasyRSA-Advanced.md#environmental-variables-reference" target="_blank">{{t $.Lang "here"}}</a>.</p>
           <!-- Disabled Profile - yet another feature to implement.
           <div class="form-group">
             <label for="name">Profile</label>
