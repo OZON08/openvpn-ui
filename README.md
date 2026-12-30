@@ -30,6 +30,7 @@ Quick to deploy and easy to use, makes work with small OpenVPN environments a br
 * The key of the certificate authority can lie in [a container of its own](#ca-key-in-a-container-of-its-own) without a network, where the web interface cannot read it, or [on another machine](#ca-key-on-another-machine)
 * Two factor authentication (**[2FA/MFA](https://github.com/OZON08/openvpn-ui#two-factor-authentication-2fa)**) support for VPN connections
 * [Two-factor authentication for the login to the UI](#two-factor-authentication-for-the-login), with an authenticator app or codes by email, optional or required for all users
+* [Login with OpenID Connect](#login-with-openid-connect), for example with Authelia, without a stored password
 * **Change predefined EasyRSA vars** including certificates and CRL expiration time
 * **Maintain EasyRSA PKI infrastructure** (init, build-ca, gen-dh, build-crl, gen-ta, revoke)
 * Change OpenVPN Server configuration via web interface
@@ -1220,6 +1221,79 @@ The audit log shows all these actions as `2fa.*`.
 | `SmtpUser` | `OPENVPN_UI_SMTP_USER` | *(empty)* | The mail server must support `AUTH PLAIN` |
 | `SmtpPassword` | `OPENVPN_UI_SMTP_PASSWORD` | *(empty)* | Password of this user |
 | `SmtpFrom` | `OPENVPN_UI_SMTP_FROM` | *(empty)* | Address of the sender, required |
+
+### Login with OpenID Connect
+
+> From version 0.14 on.
+
+Users can log in to OpenVPN UI with an account they already have, at any provider that supports OpenID Connect. It is tested with [Dex](https://dexidp.io/) 2.47 and [Authelia](https://www.authelia.com/) 4.39. This is only about the login to OpenVPN UI. VPN clients still connect with their certificate.
+
+**OpenVPN UI stores no password for these accounts.** An account logs in either with a password or with OpenID, never with both. A change to OpenID deletes the stored password. The password at the provider never reaches OpenVPN UI, and its tokens are not stored.
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant U as OpenVPN UI
+  participant P as Provider
+  B->>U: Sign in
+  U->>B: go to the provider
+  B->>P: log in there
+  P->>B: back with a code that works once
+  B->>U: code
+  U->>P: code and client secret
+  P->>U: signed proof of who logged in
+  U->>B: second factor if set up, then logged in
+```
+
+**1. Register OpenVPN UI at the provider** as a confidential client (with a secret) with the redirect address `https://<address of OpenVPN UI>/login/openid/callback`. For Authelia, for example:
+
+```yaml
+identity_providers:
+  oidc:
+    clients:
+      - client_id: openvpn-ui
+        client_name: OpenVPN UI
+        client_secret: '<hash of the secret>'
+        redirect_uris: ['https://vpn.example.org/login/openid/callback']
+        scopes: [openid, email, profile, groups]
+        authorization_policy: two_factor
+```
+
+**2. Add the settings** to the `openvpn-ui` container. Keep the secret in the file `.env`, not in the Compose file:
+
+```yaml
+      - OPENVPN_UI_OIDC_ISSUER=https://auth.example.org
+      - OPENVPN_UI_OIDC_CLIENT_ID=openvpn-ui
+      - OPENVPN_UI_OIDC_CLIENT_SECRET=${OPENVPN_UI_OIDC_CLIENT_SECRET}
+      - OPENVPN_UI_OIDC_REDIRECT_URL=https://vpn.example.org/login/openid/callback
+      - OPENVPN_UI_OIDC_NAME=Authelia
+```
+
+| `app.conf` key | Environment variable | Default | Purpose |
+| --- | --- | --- | --- |
+| `OpenIDIssuer` | `OPENVPN_UI_OIDC_ISSUER` | *(empty)* | Address of the provider, exactly as the provider names it. Must begin with `https://`. Without it, OpenID is off |
+| `OpenIDClientID` | `OPENVPN_UI_OIDC_CLIENT_ID` | *(empty)* | Name of OpenVPN UI at the provider |
+| `OpenIDClientSecret` | `OPENVPN_UI_OIDC_CLIENT_SECRET` | *(empty)* | Secret of OpenVPN UI at the provider |
+| `OpenIDRedirectURL` | `OPENVPN_UI_OIDC_REDIRECT_URL` | *(empty)* | The redirect address from step 1 |
+| `OpenIDName` | `OPENVPN_UI_OIDC_NAME` | `OpenID` | Name on the button |
+| `OpenIDScopes` | `OPENVPN_UI_OIDC_SCOPES` | `openid email profile` | What OpenVPN UI asks for. For groups, most providers need `groups` too |
+| `OpenIDCreateUsers` | `OPENVPN_UI_OIDC_CREATE_USERS` | `false` | `true`: everybody who can log in at the provider gets an account, without administrator rights |
+| `OpenIDAdminGroup` | `OPENVPN_UI_OIDC_ADMIN_GROUP` | *(empty)* | Members of this group are administrators, checked at every login. Without it, OpenVPN UI decides. The provider has to send the claim `groups` |
+
+**3. Choose who uses it** under `Profile > Creating new Profiles`, or `Profile > Managing Profiles > Change login` for an existing account:
+
+<img src="https://github.com/OZON08/openvpn-ui/blob/main/docs/images/OpenVPN-UI-OpenID.png" alt="New account that logs in with OpenID" width="600" border="1" />
+
+The first login connects the account if the provider confirms the same email address (`email_verified`). From then on, only the fixed ID of the user at the provider counts. So check the address first: whoever owns it at the provider gets the account.
+
+Good to know:
+
+- **The first administrator always keeps a password.** This is the way in if the provider does not answer.
+- Two-factor authentication of OpenVPN UI also applies to OpenID, for whoever set it up or if it is required for all users.
+- If you block a user at the provider, a session that is open in OpenVPN UI stays until it ends. Delete the user in OpenVPN UI too.
+- After a change to another provider, or if a user got a new account there, use `Change login` again. It removes the old connection.
+- If a login is refused, the log of the container names the reason: `docker logs openvpn-ui 2>&1 | grep "Login with OpenID"`.
+- The audit log shows `openid.connect`, `user.login_method` and `user.admin`.
 
 ### Authentication with Google APIs (OAuth 2.0)
 Starting from vestion `0.9.5.5` OpenVPN-UI support [OAuth 2.0 authentication with Google APIs](https://developers.google.com/identity/protocols/oauth2).

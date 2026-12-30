@@ -56,6 +56,11 @@ services:
         environment:
             - OPENVPN_ADMIN_USERNAME=${OPENVPN_ADMIN_USERNAME}
             - OPENVPN_ADMIN_PASSWORD=${OPENVPN_ADMIN_PASSWORD}
+            # Login with OpenID Connect, from version 0.14 on, see the README
+            # - OPENVPN_UI_OIDC_ISSUER=https://auth.example.org
+            # - OPENVPN_UI_OIDC_CLIENT_ID=openvpn-ui
+            # - OPENVPN_UI_OIDC_CLIENT_SECRET=${OPENVPN_UI_OIDC_CLIENT_SECRET}
+            # - OPENVPN_UI_OIDC_REDIRECT_URL=https://vpn.example.org/login/openid/callback
             - OPENVPN_MI_GID=${OPENVPN_MI_GID:-61194}
             # v0.9.7 monitoring — client-disconnect webhook shared secret.
             - OPENVPN_UI_MONITORING_HOOK_TOKEN=${OPENVPN_UI_MONITORING_HOOK_TOKEN:-}

@@ -29,7 +29,7 @@ OpenVPN server web administration interface — quick to deploy, easy to use.
 - Restart OpenVPN Server and OpenVPN UI from web interface
 - User management — Admins have full access, regular users access certificates, logs and status only
 - Admin credentials passed via environment variables
-- Google OAuth 2.0 login support
+- Login with any **OpenID Connect** provider, without a stored password, or with Google OAuth 2.0
 - Alpine Linux base, Go 1.27.5, Beego 2.3.10, EasyRSA 3.x, OpenSSL 3.x
 - **v0.13.1**: Security fix. If no administrator password was set at the first start, anybody could log in as administrator with an empty one.
 - **v0.13.0**: The CA key can move to a container of its own without a network. OpenVPN UI can then only ask it to sign and to revoke, but never read the key. Optional, all certificates stay valid. **Change the image tag from `0.12` to `0.13`, the tag `0.12` gets no more updates.**
@@ -156,6 +156,7 @@ docker run \
 | `OPENVPN_MI_GID` | Group with access to the management socket, same value as on `openvpn` (default: 61194) |
 | `OPENVPN_UI_TRUSTED_PROXIES` | Addresses or networks of your reverse proxies, needed behind nginx, Traefik or Caddy (optional) |
 | `SIGNER_SOCKET` | Socket of the container that keeps the CA key (optional) |
+| `OPENVPN_UI_OIDC_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET`, `_REDIRECT_URL` | Login with OpenID Connect (optional), see the README |
 | `GOOGLE_CLIENT_ID` | Google OAuth 2.0 client ID (optional) |
 | `GOOGLE_CLIENT_SECRET` | Google OAuth 2.0 client secret (optional) |
 | `GOOGLE_REDIRECT_URL` | Google OAuth 2.0 redirect URL (optional) |

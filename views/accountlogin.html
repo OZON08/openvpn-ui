@@ -1,0 +1,27 @@
+{{ template "layout/base.html" . }}
+
+{{define "head"}}
+{{end}}
+
+{{define "body"}}
+{{template "common/alert.html" .}}
+<div class="card">
+  <div class="card-header"><h2 class="card-title">{{.account.Login}}</h2></div>
+  <form method="post" action="{{urlfor "ProfileController.LoginMethod" ":key" .account.Id}}">
+    {{.xsrfdata}}
+    <div class="card-body">
+      <p>
+        {{t $.Lang "Email address"}}: <strong>{{.account.Email}}</strong><br>
+        {{t $.Lang "Login today"}}: <strong>{{if eq .openIDState "connected"}}{{t $.Lang "OpenID, connected"}}{{else if .openIDState}}{{t $.Lang "OpenID, not connected yet"}}{{else}}{{t $.Lang "Password"}}{{end}}</strong>
+      </p>
+      <p>{{if .openIDState}}{{t $.Lang "Saving removes the present connection. With OpenID, the next login connects the account again."}}
+         {{else}}{{t $.Lang "A change to OpenID deletes the stored password. Check the email address first: whoever owns it at the provider gets this account."}}{{end}}</p>
+      {{template "common/login-method.html" .}}
+    </div>
+    <div class="card-footer">
+      <button type="submit" class="btn btn-primary">{{t $.Lang "Save"}}</button>
+      <a class="btn btn-default" href="{{urlfor "ProfileController.Get"}}">{{t $.Lang "Cancel"}}</a>
+    </div>
+  </form>
+</div>
+{{end}}

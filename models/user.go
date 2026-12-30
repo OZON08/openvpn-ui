@@ -75,6 +75,9 @@ func DeleteUser(u *User) error {
 		if _, err := deleteSecondFactor(tx, u.Id); err != nil {
 			return err
 		}
+		if _, err := tx.QueryTable(new(OpenIDAccount)).Filter("UserId", u.Id).Delete(); err != nil {
+			return err
+		}
 		_, err := tx.Delete(u)
 		return err
 	})

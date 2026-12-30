@@ -50,6 +50,7 @@ func TestMain(m *testing.M) {
 	must(web.LoadAppConfig("ini", conf))
 	web.BConfig.WebConfig.ViewsPath = "../views"
 	models.InitDB()
+	models.CreateDefaultUsers() // takes the ID 1, which has special rules
 	state.GlobalCfg = models.Settings{OVConfigPath: dir, EasyRSAPath: dir}
 	lib.AddFuncMaps()
 	routers.Init("../conf")

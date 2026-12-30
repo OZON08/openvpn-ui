@@ -94,12 +94,20 @@ github.com/cespare/xxhash/v2
 ## explicit; go 1.26.12
 github.com/cloudfoundry/gosigar
 github.com/cloudfoundry/gosigar/sys/windows
+# github.com/coreos/go-oidc/v3 v3.22.0
+## explicit; go 1.25.0
+github.com/coreos/go-oidc/v3/oidc
 # github.com/felixge/httpsnoop v1.1.0
 ## explicit; go 1.25
 github.com/felixge/httpsnoop
 # github.com/go-asn1-ber/asn1-ber v1.5.8
 ## explicit; go 1.13
 github.com/go-asn1-ber/asn1-ber
+# github.com/go-jose/go-jose/v4 v4.1.8
+## explicit; go 1.24.0
+github.com/go-jose/go-jose/v4
+github.com/go-jose/go-jose/v4/cipher
+github.com/go-jose/go-jose/v4/json
 # github.com/go-ldap/ldap/v3 v3.4.15
 ## explicit; go 1.26.0
 github.com/go-ldap/ldap/v3
