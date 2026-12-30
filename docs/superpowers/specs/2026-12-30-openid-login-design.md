@@ -32,14 +32,15 @@ Keycloak, Authentik or Authelia. The UI does not need, ask for or store a passwo
 
 ## No stored passwords
 
-An account logs in **either** with a password **or** with OpenID, never with both.
+An account logs in **either** with a password **or** with OpenID, never with both. LDAP and Google are refused for an
+OpenID account too, or they would be a second way in with the same login name or address.
 
 | What | Rule |
 |---|---|
 | New account for OpenID | the form has no password fields then, and the stored password is empty |
 | Existing account changed to OpenID | its stored password is deleted at once |
 | Login with a password | always refused for these accounts, since 0.13.1 also with an empty one |
-| Profile page | shows no password fields. Today it demands a new password for every change, so it would create one |
+| Profile page | shows no password fields. Today it demands a new password for every change, so it would create one (#77) |
 | Tokens of the provider | only used during the login, never stored or logged |
 | Password at the provider | is typed in there and never reaches the UI |
 | Client secret | only in the environment, not in the database, the page or the log |
@@ -66,6 +67,7 @@ sequenceDiagram
   U->>B: second factor if set up, then logged in
 ```
 
+- If the ID token has no address or groups, the UI asks the user info of the provider and compares the fixed ID.
 - State, nonce and PKCE verifier are random, belong to the session, and work once.
 - 2FA of the UI works as for every other login: whoever set it up needs it, and "required for all users" includes OpenID.
 - The provider is first contacted at the first login, with a limit of 10 seconds. The UI starts without it.
@@ -105,15 +107,17 @@ The `GOOGLE_*` settings and the Google login stay as they are.
 
 ```
 Create user                          Managing Profiles
-  Login   [ anna            ]          anna   OpenID, connected
-  Name    [ Anna            ]                 [Use a password]
-  Email   [ anna@example.org]          ben    Password
-  Log in with                                 [Use OpenID]
-   ( ) Password   (x) OpenID           admin  Password
-  (password fields are hidden)
+  Login   [ anna            ]          anna   OpenID, connected   [Change login]
+  Name    [ Anna            ]          ben    Password            [Change login]
+  Email   [ anna@example.org]          admin  Password
+  Log in with
+   ( ) Password   (x) OpenID         Login of ben
+  (password fields are hidden)         ( ) Password   (x) OpenID
+                                       The stored password is deleted.
+                                       [Save]  [Cancel]
 ```
 
-- "Use OpenID" asks first, because it deletes the password. "Use a password" asks for a new one and removes the connection.
+- "Change login" opens a page of its own with the same choice. It says that the password is deleted, or asks for a new one.
 - The choice only appears if OpenID is set up. Accounts that use OpenID stay visible and can be changed back if it is switched off later.
 - German and English, light and dark, labels, keyboard and messages as on the other pages. The form also works without JavaScript.
 
@@ -128,7 +132,7 @@ Accounts with OpenID cannot log in there.
 | Case | Way out |
 |---|---|
 | Provider does not answer | message after 10 seconds at most, the first administrator logs in with the password |
-| Change to another provider | the fixed ID differs. "Use OpenID" again on the account removes the old connection |
+| Change to another provider | the fixed ID differs. "Change login" with OpenID again removes the old connection |
 | User blocked at the provider | no new login. An open session in the UI stays until it ends, so also delete the user in the UI |
 | Provider does not confirm addresses | refused, with the reason in the log. The README names the setting for the tested providers |
 
