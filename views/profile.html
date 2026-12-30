@@ -165,7 +165,7 @@
           <button type="submit" name="required" value="on" class="btn btn-default btn-sm" onclick="return confirm('{{t $.Lang "Users without two-factor authentication can only open its setup until they are done. Continue?"}}');">{{t $.Lang "Require it for all users"}}</button>
           {{end}}
         </form>
-        <div class="table-responsive">
+        <div class="table-responsive" role="region" aria-label="{{t $.Lang "Profiles management"}}" tabindex="0">
           <table class="table no-margin">
             <thead>
             <tr>
@@ -309,6 +309,7 @@
         </form>
 
         <h3 class="h5">{{t $.Lang "Current Assignments"}}</h3>
+        <div class="table-responsive" role="region" aria-label="{{t $.Lang "Current Assignments"}}" tabindex="0">
         <table class="table table-bordered">
           <thead>
             <tr><th>{{t $.Lang "User"}}</th><th>{{t $.Lang "Login"}}</th><th>{{t $.Lang "Assigned Certificates"}}</th></tr>
@@ -339,6 +340,7 @@
             {{end}}
           </tbody>
         </table>
+        </div>
 
         <h3 class="h5 mt-4">{{t $.Lang "Transfer Certificate"}}</h3>
         <p class="text-muted">{{t $.Lang "Moves a cert from one user to another in one atomic step."}}</p>
