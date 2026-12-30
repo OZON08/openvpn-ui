@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-30
+
+### Upgrade notes
+
+- The tag `ozon08/openvpn-ui:0.13` gets this version, nothing else changes. Existing passwords stay.
+- **If you could log in without a password until now**, this is no longer possible. Set `OPENVPN_ADMIN_USERNAME` and `OPENVPN_ADMIN_PASSWORD`, then create the container again. Please also check the audit log and the list of users for entries that are not yours.
+
+### Security
+
+- **Login as administrator without a password** — if `OPENVPN_ADMIN_PASSWORD` was missing or empty at the very first start, for example without the file `.env`, the administrator got an empty password, and anybody who reached the UI could log in with it. Now such an account cannot log in with a password until one is set, also after an update from an earlier version. The log says so. An empty password is always refused. Installations with a password were never affected.
+
 ## [0.13.0] - 2026-12-28
 
 ### Upgrade notes

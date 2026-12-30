@@ -22,6 +22,9 @@ var authError = errors.New("invalid login or password")
 
 func Authenticate(login, password, authType string) (*models.User, error) {
 	logs.Info("auth type: ", authType)
+	if password == "" { // an account may have none, and some LDAP servers accept it
+		return nil, authError
+	}
 	if authType == "ldap" {
 		return authenticateLdap(login, password)
 	} else {
