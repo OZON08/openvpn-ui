@@ -1,7 +1,6 @@
 {{ template "layout/base.html" . }}
 
 {{define "head"}}
-<title>OpenVPN UI — Audit Log</title>
 {{end}}
 
 {{define "body"}}
@@ -9,7 +8,7 @@
   <div class="col-12">
     <div class="card card-default">
       <div class="card-header">
-        <h3 class="card-title">{{t $.Lang "Audit Log"}}</h3>
+        <h2 class="card-title">{{t $.Lang "Audit Log"}}</h2>
         <div class="card-tools">
           <span class="text-muted">{{t $.Lang "Page"}} {{.Page}} {{t $.Lang "of"}} {{.TotalPages}}</span>
         </div>

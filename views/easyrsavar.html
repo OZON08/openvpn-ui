@@ -1,13 +1,12 @@
 {{ template "layout/base.html" . }}
 
 {{define "head"}}
-<title>{{t $.Lang "EasyRSA Variables"}}</title>
 {{end}}
 
 {{define "body"}}
 <div class="card card-default">
   <div class="card-header with-border">
-    <h3 class="card-title">{{t $.Lang "Vars Configuration"}}</h3>
+    <h2 class="card-title">{{t $.Lang "Vars Configuration"}}</h2>
     <div class="pull-right card-tools">
       {{template "common/collapse.html" $}}
     </div>
@@ -142,7 +141,7 @@
   <div class="modal-dialog modal-lg" role="document">
     <div class="modal-content">
       <div class="modal-header">
-        <h4 class="modal-title">{{t $.Lang "Config viewer"}}</h4>
+        <h2 class="modal-title h4">{{t $.Lang "Config viewer"}}</h2>
         <button type="button" class="close" data-dismiss="modal" aria-label="{{t $.Lang "Close"}}">
           <span aria-hidden="true">&times;</span></button>
       </div>

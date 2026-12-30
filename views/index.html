@@ -1,7 +1,6 @@
 {{ template "layout/base.html" . }}
 
 {{define "head"}}
-<title>OpenVPN UI</title>
 {{end}}
 
 {{define "body"}}
@@ -41,7 +40,7 @@
   <div class="col-lg-3 col-6">
     <div class="small-box bg-info shadow">
       <div class="inner">
-        <h3>{{t $.Lang "Clients:"}} {{ .ovstats.NClients }}</h3>
+        <h2>{{t $.Lang "Clients:"}} {{ .ovstats.NClients }}</h2>
         <div class="info-box-content">
           <span class="info-box-text">
             {{t $.Lang "In:"}} <span class="info-box-number2">{{ printmb .ovstats.BytesIn }} MB</span>
@@ -68,7 +67,7 @@
   <div class="col-lg-3 col-6">
     <div class="small-box bg-success shadow">
       <div class="inner">
-        <h3>{{t $.Lang "Load Average"}}<sup style="font-size: 20px"></sup></h3>
+        <h2>{{t $.Lang "Load Average"}}<sup style="font-size: 20px"></sup></h2>
         <div class="info-box-content">
           <span class="info-box-text">
             {{t $.Lang "CPU count:"}} <span class="info-box-number2">
@@ -99,7 +98,7 @@
   <div class="col-lg-3 col-6">
     <div class="small-box shadow" style="background-color:#ffc107; color: white;">
       <div class="inner">
-        <h3>{{t $.Lang "OS uptime"}}</h3>
+        <h2>{{t $.Lang "OS uptime"}}</h2>
         <span class="info-box-number">{{ .sysinfo.UptimeS }}</span><br/><br/>
       </div>
       <div class="icon">
@@ -119,7 +118,7 @@
   <div class="col-lg-3 col-6">
     <div class="small-box shadow" style="background-color: #e83e8c; color: white;">
       <div class="inner">
-        <h3>{{t $.Lang "Server Time"}}</h3>
+        <h2>{{t $.Lang "Server Time"}}</h2>
         <span class="info-box-number">
           {{ dateformat .sysinfo.CurrentTime "2006-01-02 15:04:05"}}
         </span><br/><br/>
@@ -141,7 +140,7 @@
 {{ end }}
 
 {{ if .Userinfo.IsAdmin }}
-<h3 class="mt-4 mb-2">{{t $.Lang "Memory usage"}}</h3>
+<h2 class="h4 mt-4 mb-2">{{t $.Lang "Memory usage"}}</h2>
 <div class="row">
   <div class="col-md-6">
     <div class="card">
@@ -189,7 +188,7 @@
   <div class="col-md-12">
     <div class="card card-default">
       <div class="card-header with-border">
-        <h3 class="card-title">{{t $.Lang "Connected clients"}}</h3>
+        <h2 class="card-title">{{t $.Lang "Connected clients"}}</h2>
       </div>
       <!-- /.card-header -->
 

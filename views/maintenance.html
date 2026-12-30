@@ -1,7 +1,6 @@
 {{ template "layout/base.html" . }}
 
 {{define "head"}}
-<title>{{t $.Lang "Maintenance"}}</title>
 {{end}}
 
 {{define "body"}}
@@ -9,7 +8,7 @@
   <!-- /.card-body -->
   <div class="card card-primary">
     <div class="card-header with-border">
-      <h3 class="card-title">{{t $.Lang "Restart Actions"}}</h3>
+      <h2 class="card-title">{{t $.Lang "Restart Actions"}}</h2>
       <div class="pull-right card-tools">
         {{template "common/collapse.html" $}}
       </div>
@@ -49,7 +48,7 @@
 {{end}}
 <div class="card card-danger">
   <div class="card-header with-border">
-    <h3 class="card-title">{{t $.Lang "Remove Actions"}}</h3>
+    <h2 class="card-title">{{t $.Lang "Remove Actions"}}</h2>
     <div class="pull-right card-tools">
       {{template "common/collapse.html" $}}
     </div>
@@ -97,7 +96,7 @@
 
   <div class="card card-danger">
     <div class="card-header with-border">
-      <h3 class="card-title">{{t $.Lang "Initialization Actions"}}</h3>
+      <h2 class="card-title">{{t $.Lang "Initialization Actions"}}</h2>
       <div class="pull-right card-tools">
         {{template "common/collapse.html" $}}
       </div>

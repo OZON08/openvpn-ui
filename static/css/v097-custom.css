@@ -72,7 +72,14 @@ a { color: var(--v097-accent-text); }
 .text-muted { color: var(--v097-text-mute) !important; }
 .nav-pills .nav-link.active { background: var(--v097-accent) !important; color: #fff !important; }
 
-h1,h2,h3,h4,h5,h6 { color: var(--v097-text) !important; font-weight: 600 !important; letter-spacing: -0.01em; }
+h1,h2,h3,h4,h5,h6,.h4,.h5 { color: var(--v097-text) !important; font-weight: 600 !important; letter-spacing: -0.01em; }
+
+/* ---------- Pages of other applications in a frame ---------- */
+.page-frame { position: fixed; top: 57px; left: 250px; width: calc(100% - 250px); height: calc(100vh - 57px); border: 0; z-index: 100; }
+.sidebar-collapse .page-frame { left: 60px; width: calc(100% - 60px); }
+@media (max-width: 991.98px) { /* the menu is hidden */
+  .page-frame, .sidebar-collapse .page-frame { left: 0; width: 100%; }
+}
 
 /* ---------- Sidebar (for layout-fixed sidebar-mini) ---------- */
 .main-sidebar {
@@ -201,7 +208,7 @@ body.dark-mode .brand-image { filter: invert(1); box-shadow: none !important; }
   min-height: 112px;
 }
 .small-box > .inner { padding: 16px 18px !important; }
-.small-box > .inner h3 { font-size: 22px !important; font-weight: 700 !important; margin: 0 0 6px !important; color: #fff !important; letter-spacing: -0.02em; white-space: normal !important; overflow-wrap: break-word; hyphens: auto; }
+.small-box > .inner h2 { font-size: 22px !important; font-weight: 700 !important; margin: 0 0 6px !important; color: #fff !important; letter-spacing: -0.02em; white-space: normal !important; overflow-wrap: break-word; hyphens: auto; }
 .small-box .info-box-text { font-size: 12px !important; color: #fff !important; }
 .small-box .card-body { color: #fff !important; }
 .small-box .info-box-number, .small-box .info-box-number2 { color: #fff !important; font-weight: 600; }

@@ -2,6 +2,7 @@
 <html lang="{{.Lang}}">
   <head>
     {{template "common/header.html" .}}
+    <title>{{with .breadcrumbs}}{{t $.Lang .Title}} – {{end}}OpenVPN UI</title>
     {{template "head" .}}
   </head>
   <body class="hold-transition sidebar-mini layout-fixed">
@@ -48,6 +49,7 @@
       <main class="content-wrapper">
         <section class="content pt-3">
           <div class="container-fluid">
+            {{with .breadcrumbs}}<h1 class="h3 mb-3">{{t $.Lang .Title}}</h1>{{end}}
             {{template "body" .}}
           </div>
         </section>

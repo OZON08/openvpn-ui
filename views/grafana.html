@@ -1,23 +1,7 @@
 {{ template "layout/base.html" . }}
 {{define "head"}}
-<title>OpenVPN - Grafana</title>
-<style>
-  #grafana-frame {
-    position: fixed;
-    top: 57px;
-    left: 250px;
-    width: calc(100% - 250px);
-    height: calc(100vh - 57px);
-    border: none;
-    z-index: 100;
-  }
-  .sidebar-collapse #grafana-frame {
-    left: 60px;
-    width: calc(100% - 60px);
-  }
-</style>
 {{end}}
 
 {{define "body"}}
-<iframe title="Grafana" id="grafana-frame" src="/grafana/dashboards"></iframe>
+<iframe title="Grafana" class="page-frame" src="/grafana/dashboards"></iframe>
 {{end}}

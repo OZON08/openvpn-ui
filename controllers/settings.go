@@ -16,7 +16,7 @@ type SettingsController struct {
 func (c *SettingsController) NestPrepare() {
 	c.RequireAdmin()
 	c.Data["breadcrumbs"] = &BreadCrumbs{
-		Title: "OpenVPN UI Settings",
+		Title: "OpenVPN UI settings",
 	}
 }
 
