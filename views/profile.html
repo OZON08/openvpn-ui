@@ -53,9 +53,10 @@
                 <div class="input-group-prepend">
                   <span class="input-group-text"><i class="fas fa-envelope"></i></span>
                 </div>
-                <input type="email" class="form-control" id="email" name="Email" placeholder="{{t $.Lang "Enter email"}}" value="{{ .profile.Email }}">
+                <input type="email" class="form-control" id="email" name="Email" placeholder="{{t $.Lang "Enter email"}}" value="{{ .profile.Email }}"{{if .ownOpenID}} readonly aria-describedby="email-help"{{end}}>
                 <span class="text-muted"> {{template "common/fvalid.html" field_error_message .validation "Email" }}</span>
               </div>
+              {{if .ownOpenID}}<small id="email-help" class="form-text text-muted">{{t $.Lang "You log in with OpenID. Only an administrator can change the address."}}</small>{{end}}
             </div>
 
             {{if .Userinfo.Password}}
@@ -139,26 +140,7 @@
               </div>
             </div>
 
-            <div class="form-group {{if field_error_exist .validation "NewPassword" }}has-error{{end}}">
-              <label class="col-form-label" for="newpassword">{{t $.Lang "Enter user password"}}</label>
-              <div class="input-group mb-3">
-                <div class="input-group-prepend">
-                  <span class="input-group-text"><i class="fas fa-lock"></i></span>
-                </div>
-                <input type="password" class="form-control" id="newpassword" name="NewPassword" placeholder="{{t $.Lang "Enter new user password"}}">
-                <span class="text-muted"> {{template "common/fvalid.html" field_error_message .validation "NewPassword" }}</span>
-              </div>
-            </div>
-            <div class="form-group {{if field_error_exist .validation "NewRepassword" }}has-error{{end}}">
-              <label class="col-form-label" for="newrepassword">{{t $.Lang "Repeat user password"}}</label>
-              <div class="input-group mb-3">
-                <div class="input-group-prepend">
-                  <span class="input-group-text"><i class="fas fa-lock"></i></span>
-                </div>
-                <input type="password" class="form-control" id="newrepassword" name="NewRepassword" placeholder="{{t $.Lang "Repeat new user password"}}">
-                <span class="text-muted"> {{template "common/fvalid.html" field_error_message .validation "NewRepassword" }}</span>
-              </div>
-            </div>
+            {{template "common/login-method.html" .}}
           </div>
 
           <div class="modal-footer justify-content-between">
@@ -214,6 +196,8 @@
                   </td>
                     <td>
                       {{ .Login }}
+                      {{ $openID := index $.openIDStates .Id }}
+                      {{ if $openID }}<br><small class="text-muted">{{ if eq $openID "connected" }}{{t $.Lang "OpenID, connected"}}{{ else }}{{t $.Lang "OpenID, not connected yet"}}{{ end }}</small>{{ end }}
                     </td>
                     <td>
                       {{ if eq .Id 1 }}
@@ -254,6 +238,9 @@
                       {{ dateformat .Updated "2006-01-02 15:04" }}
                     </td>
                     <td>
+                      {{ if and (ne .Id 1) (or $.openIDName (index $.openIDStates .Id)) }}
+                      <a class="btn btn-default btn-xs" style="font-size: 70%" href="{{urlfor "ProfileController.LoginMethod" ":key" .Id}}" aria-label="{{t $.Lang "Change login"}}: {{ .Login }}">{{t $.Lang "Change login"}}</a>
+                      {{ end }}
                       {{ if eq .Id 1 }}
                       <a class="btn btn-default btn-xs" disabled>{{t $.Lang "Update"}}</a>
                       {{else}}

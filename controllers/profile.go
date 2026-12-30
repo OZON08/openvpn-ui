@@ -5,27 +5,40 @@ import (
 
 	passlib "gopkg.in/hlandau/passlib.v1"
 
+	"github.com/OZON08/openvpn-ui/lib"
+	"github.com/OZON08/openvpn-ui/models"
+	"github.com/OZON08/openvpn-ui/state"
 	"github.com/beego/beego/v2/client/orm"
 	"github.com/beego/beego/v2/core/logs"
 	"github.com/beego/beego/v2/core/validation"
 	"github.com/beego/beego/v2/server/web"
-	"github.com/OZON08/openvpn-ui/lib"
-	"github.com/OZON08/openvpn-ui/models"
-	"github.com/OZON08/openvpn-ui/state"
 )
 
 type NewUser struct {
-	NewLogin      string `orm:"size(64);unique" form:"NewLogin" valid:"Required;"`
-	NewName       string `orm:"size(64);unique" form:"NewName" valid:"Required;"`
-	NewIsAdmin    bool   `orm:"default(false)" form:"IsAdmin" valid:"Required;"`
-	NewEmail      string `orm:"size(64)" form:"NewEmail" valid:"Required;Email"`
-	NewPassword   string `orm:"size(32)" form:"NewPassword" valid:"Required;MinSize(12)"`
-	NewRepassword string `orm:"-" form:"NewRepassword" valid:"Required"`
+	NewLogin   string `orm:"size(64);unique" form:"NewLogin" valid:"Required;"`
+	NewName    string `orm:"size(64);unique" form:"NewName" valid:"Required;"`
+	NewIsAdmin bool   `orm:"default(false)" form:"IsAdmin" valid:"Required;"`
+	NewEmail   string `orm:"size(64)" form:"NewEmail" valid:"Required;Email"`
+	newPassword
 }
 
-func (u *NewUser) Valid(v *validation.Validation) {
-	if u.NewPassword != u.NewRepassword {
-		_ = v.SetError("NewRepassword", "Passwords do not match")
+// newPassword is one that an administrator sets for an account.
+type newPassword struct {
+	NewPassword   string
+	NewRepassword string
+	openID        bool // the account needs none
+}
+
+func (p *newPassword) Valid(v *validation.Validation) {
+	if !p.openID {
+		checkPassword(v, "NewPassword", p.NewPassword, "NewRepassword", p.NewRepassword)
+	}
+}
+
+func checkPassword(v *validation.Validation, field, password, repeatedField, repeated string) {
+	v.MinSize(password, 12, field+".MinSize")
+	if password != repeated {
+		_ = v.SetError(repeatedField, "Passwords do not match")
 	}
 }
 
@@ -38,12 +51,8 @@ type ownProfile struct {
 }
 
 func (p *ownProfile) Valid(v *validation.Validation) {
-	if p.Password == "" && p.Repassword == "" {
-		return
-	}
-	v.MinSize(p.Password, 12, "Password.MinSize")
-	if p.Password != p.Repassword {
-		_ = v.SetError("Repassword", "Passwords do not match")
+	if p.Password != "" || p.Repassword != "" {
+		checkPassword(v, "Password", p.Password, "Repassword", p.Repassword)
 	}
 }
 
@@ -64,6 +73,14 @@ func (c *ProfileController) NestPrepare() {
 	c.Data["breadcrumbs"] = &BreadCrumbs{
 		Title: "Profile",
 	}
+	if lib.OpenIDEnabled() {
+		c.Data["openIDName"] = lib.OpenIDName()
+	}
+	uses, err := models.UsesOpenID(c.Userinfo.Id)
+	if err != nil {
+		logs.Error(err)
+	}
+	c.Data["ownOpenID"] = uses || err != nil
 }
 
 func (c *ProfileController) Get() {
@@ -98,6 +115,10 @@ func (c *ProfileController) Post() {
 	user.Login = c.Userinfo.Login
 	c.Data["profile"] = user
 
+	if c.Data["ownOpenID"] == true { // the first login with OpenID finds the account by the address
+		user.Email = c.Userinfo.Email
+		c.Data["profile"] = user
+	}
 	if c.Userinfo.Password == "" { // an account without a password does not get one here
 		user.Password, user.Repassword = "", ""
 	}
@@ -148,21 +169,19 @@ func (c *ProfileController) Create() {
 	c.Data["profile"] = c.Userinfo
 	flash := web.NewFlash()
 	user := models.User{
-		Login:      c.GetString("NewLogin"),
-		Name:       c.GetString("NewName"),
-		Email:      c.GetString("NewEmail"),
-		Password:   c.GetString("NewPassword"),
-		Repassword: c.GetString("NewRepassword"),
-		IsAdmin:    c.GetString("NewIsAdmin") == "on",
+		Login:   c.GetString("NewLogin"),
+		Name:    c.GetString("NewName"),
+		Email:   c.GetString("NewEmail"),
+		IsAdmin: c.GetString("NewIsAdmin") == "on",
 	}
+	password := c.newPassword()
 
 	uParams := NewUser{
-		NewLogin:      c.GetString("NewLogin"),
-		NewName:       c.GetString("NewName"),
-		NewEmail:      c.GetString("NewEmail"),
-		NewPassword:   c.GetString("NewPassword"),
-		NewRepassword: c.GetString("NewRepassword"),
-		NewIsAdmin:    c.GetString("NewIsAdmin") == "on",
+		NewLogin:    c.GetString("NewLogin"),
+		NewName:     c.GetString("NewName"),
+		NewEmail:    c.GetString("NewEmail"),
+		NewIsAdmin:  c.GetString("NewIsAdmin") == "on",
+		newPassword: password,
 	}
 
 	if err := c.ParseForm(&user); err != nil {
@@ -200,19 +219,24 @@ func (c *ProfileController) Create() {
 
 	// The database assigns the ID and never reuses one. Sessions and assignments refer to it.
 	newUser := models.User{
-		Login:    user.Login,
-		IsAdmin:  user.IsAdmin,
-		Name:     user.Name,
-		Email:    user.Email,
-		Password: user.Password,
+		Login:   user.Login,
+		IsAdmin: user.IsAdmin,
+		Name:    user.Name,
+		Email:   user.Email,
 	}
-	hash, err := passlib.Hash(newUser.Password)
-	if err != nil {
-		logs.Error("Unable to hash password", err)
-		return
+	if !password.openID {
+		if newUser.Password, err = passlib.Hash(password.NewPassword); err != nil {
+			logs.Error("Unable to hash password", err)
+			return
+		}
 	}
-	newUser.Password = hash
-	if created, _, err := o.ReadOrCreate(&newUser, "Name"); err == nil {
+	created, _, err := o.ReadOrCreate(&newUser, "Name")
+	if err == nil && created && password.openID {
+		if err = models.SwitchToOpenID(&newUser); err != nil {
+			_ = models.DeleteUser(&newUser)
+		}
+	}
+	if err == nil {
 		if created {
 			logs.Info("New user with login \"" + user.Login + "\" created successfully.")
 			flash.Success(c.T("New user with login \"%s\" created successfully."), user.Login)
@@ -227,6 +251,73 @@ func (c *ProfileController) Create() {
 
 	flash.Store(&c.Controller)
 	c.List()
+}
+
+// newPassword reads the fields of views/common/login-method.html.
+func (c *ProfileController) newPassword() newPassword {
+	openID := c.GetString("method") == "openid" && lib.OpenIDEnabled()
+	c.Data["openIDChosen"] = openID
+	return newPassword{c.GetString("NewPassword"), c.GetString("NewRepassword"), openID}
+}
+
+// LoginMethod lets an administrator choose between password and OpenID for an account.
+func (c *ProfileController) LoginMethod() {
+	c.RequireAdmin()
+	flash, target := web.NewFlash(), c.URLFor("ProfileController.Get")
+	id, _ := c.GetInt64(":key")
+	user := &models.User{Id: id}
+	states, err := openIDStates()
+	if err == nil {
+		err = user.Read()
+	}
+	// Without a provider, this page is only the way back to a password
+	if err != nil || id == 1 || !lib.OpenIDEnabled() && states[id] == "" {
+		logs.Warn("The login of user %d cannot be changed: %v", id, err)
+		flash.Error("%s", c.T("The login of this account cannot be changed."))
+		c.redirectWithFlash(flash, target)
+		return
+	}
+	c.TplName = "accountlogin.html"
+	c.Data["breadcrumbs"] = &BreadCrumbs{Title: "Change login"}
+	c.Data["account"], c.Data["openIDState"] = user, states[id]
+	if !c.Ctx.Input.IsPost() {
+		c.Data["openIDChosen"] = states[id] != ""
+		return
+	}
+
+	password, detail := c.newPassword(), "password"
+	if password.openID {
+		detail, err = "OpenID", models.SwitchToOpenID(user)
+	} else {
+		if vMap := validate(&password); vMap != nil {
+			c.Data["validation"] = vMap
+			return
+		}
+		var hash string
+		if hash, err = passlib.Hash(password.NewPassword); err == nil {
+			err = models.SwitchToPassword(user, hash)
+		}
+	}
+	if err != nil {
+		logs.Error("The login of %s cannot be changed: %v", user.Login, err)
+		flash.Error("%s", c.T("The login of this account cannot be changed."))
+	} else {
+		c.audit("user.login_method", user.Login, detail)
+		flash.Success("%s", c.T("The login of the account was changed."))
+	}
+	c.redirectWithFlash(flash, target)
+}
+
+// openIDStates returns "connected" or "waiting" for each account that uses OpenID.
+func openIDStates() (map[int64]string, error) {
+	accounts, err := models.OpenIDAccounts()
+	states := make(map[int64]string, len(accounts))
+	for id, connected := range accounts {
+		if states[id] = "waiting"; connected {
+			states[id] = "connected"
+		}
+	}
+	return states, err
 }
 
 // @router /profile [post]
@@ -247,6 +338,9 @@ func (c *ProfileController) List() {
 
 func (c *ProfileController) populateAdminCertData(users []*models.User) {
 	var err error
+	if c.Data["openIDStates"], err = openIDStates(); err != nil {
+		logs.Error(err)
+	}
 	if c.Data["secondFactors"], err = models.SecondFactorMethods(); err != nil {
 		logs.Error(err)
 	}

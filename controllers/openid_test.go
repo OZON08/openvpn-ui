@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -222,4 +223,103 @@ func TestOpenIDAccountHasNoOtherLogin(t *testing.T) {
 	b.do(http.MethodGet, "/login", nil)
 	w := b.do(http.MethodPost, "/login", url.Values{"login": {"anna"}, "password": {testPassword}})
 	refusedByOpenID(t, "LDAP", b, w)
+}
+
+func TestAdministratorChoosesTheLogin(t *testing.T) {
+	addUser(t, "oid-admin", true)
+	admin := loginAs(t, "oid-admin")
+	if page := admin.page("/profile"); strings.Contains(page, `value="openid"`) || strings.Contains(page, "/profile/login/") {
+		t.Error("offers OpenID without the settings")
+	}
+	openidtest.Configure(t, openidtest.New(t).URL, "OpenIDName", "Family ID")
+	if page := admin.page("/profile"); !strings.Contains(page, `value="openid"`) || !strings.Contains(page, "Family ID") {
+		t.Error("does not offer OpenID")
+	}
+
+	form := newUserForm("oid-new", "", "")
+	form.Set("method", "openid")
+	admin.do(http.MethodPost, "/profile/create", form)
+	user, err := findUser("oid-new")
+	if err != nil {
+		t.Fatalf("not created: %v", err)
+	}
+	t.Cleanup(func() { _ = models.DeleteUser(user) })
+	if uses := must2(models.UsesOpenID(user.Id)); !uses || user.Password != "" {
+		t.Errorf("uses OpenID: %v, has a password: %v", uses, user.Password != "")
+	}
+	admin.do(http.MethodPost, "/profile/create", newUserForm("oid-none", "", ""))
+	if _, err := findUser("oid-none"); err == nil {
+		t.Error("created a password account without a password")
+	}
+
+	path := "/profile/login/" + strconv.FormatInt(user.Id, 10)
+	change := func(b *browser, method, password, repeated string) *httptest.ResponseRecorder {
+		b.page(path)
+		w := b.do(http.MethodPost, path, url.Values{"method": {method}, "NewPassword": {password}, "NewRepassword": {repeated}})
+		must(user.Read())
+		return w
+	}
+	for _, bad := range [][2]string{{"", ""}, {"elevenchars", "elevenchars"}, {testPassword, testPassword + "x"}} {
+		if w := change(admin, "password", bad[0], bad[1]); user.Password != "" || w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "fa-times-circle-o") {
+			t.Errorf("password %q: status %d, stored: %v", bad, w.Code, user.Password != "")
+		}
+	}
+	if w := change(admin, "password", testPassword, testPassword); w.Code != http.StatusSeeOther || user.Password == "" || must2(models.UsesOpenID(user.Id)) {
+		t.Error("not switched to a password")
+	}
+	if !isLoggedIn(loginAs(t, "oid-new")) {
+		t.Error("the new password does not work")
+	}
+	if change(loginAs(t, "oid-new"), "openid", "", ""); user.Password == "" {
+		t.Error("a normal user switched")
+	}
+	if change(admin, "openid", "", ""); user.Password != "" || !must2(models.UsesOpenID(user.Id)) {
+		t.Error("not switched to OpenID")
+	}
+	if got := auditActions("oid-new"); !slices.Contains(got, "user.login_method") {
+		t.Errorf("audit log: %v", got)
+	}
+
+	path = "/profile/login/1"
+	if change(admin, "openid", "", ""); must2(models.UsesOpenID(1)) {
+		t.Error("the first administrator lost the password")
+	}
+
+	// Switched off again: only the way back is left
+	must(web.AppConfig.Set("OpenIDIssuer", ""))
+	path = "/profile/login/" + strconv.FormatInt(user.Id, 10)
+	if page := admin.page("/profile"); !strings.Contains(page, path) {
+		t.Error("the account cannot be switched back")
+	}
+	if page := admin.page(path); strings.Contains(page, `value="openid"`) || !strings.Contains(page, `name="NewPassword"`) {
+		t.Error("the page still offers OpenID")
+	}
+	if change(admin, "password", testPassword, testPassword); user.Password == "" {
+		t.Error("not switched back")
+	}
+	hash := user.Password
+	if change(admin, "openid", "", ""); user.Password != hash {
+		t.Error("switched to OpenID although it is off")
+	}
+	if change(admin, "password", testPassword+"2", testPassword+"2"); user.Password != hash {
+		t.Error("the page sets passwords of other accounts although OpenID is off")
+	}
+}
+
+// Otherwise a user takes the address of somebody else before the first login, and gets their connection.
+func TestOpenIDUserKeepsTheAddress(t *testing.T) {
+	p := openidtest.New(t)
+	openidtest.Configure(t, p.URL)
+	user := addUser(t, "anna", false)
+	b := loginAs(t, "anna")
+	must(models.SwitchToOpenID(user))
+	page := b.page("/profile")
+	if strings.Contains(page, `name="Password"`) || !strings.Contains(page, "readonly") {
+		t.Error("the page offers to change the password or the address")
+	}
+	b.do(http.MethodPost, "/profile", url.Values{"Name": {"Anna"}, "Email": {"boss@example.org"}, "Password": {testPassword}, "Repassword": {testPassword}})
+	must(user.Read())
+	if user.Name != "Anna" || user.Email != "anna@example.org" || user.Password != "" {
+		t.Errorf("name %q, address %q, has a password: %v", user.Name, user.Email, user.Password != "")
+	}
 }

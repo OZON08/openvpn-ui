@@ -28,6 +28,7 @@ func Init(configDir string) {
 	web.Router("/2fa/change", &controllers.TwoFactorController{}, "post:Change")
 	web.Router("/profile/2fa/require", &controllers.ProfileController{}, "post:RequireSecondFactor")
 	web.Router("/profile/2fa/reset/:key", &controllers.ProfileController{}, "post:ResetSecondFactor")
+	web.Router("/profile/login/:key", &controllers.ProfileController{}, "get,post:LoginMethod")
 	web.Router("/profile/cert/assign", &controllers.ProfileController{}, "post:AssignCert")
 	web.Router("/profile/cert/remove", &controllers.ProfileController{}, "post:RemoveCert")
 	web.Router("/profile/cert/transfer", &controllers.ProfileController{}, "post:TransferCert")
