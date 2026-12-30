@@ -128,6 +128,7 @@ func (c *ProfileController) Post() {
 		return
 	}
 
+	columns := []string{"Name", "Email", "Updated"}
 	if user.Password != "" {
 		hash, err := passlib.Hash(user.Password)
 		if err != nil {
@@ -136,10 +137,11 @@ func (c *ProfileController) Post() {
 			return
 		}
 		c.Userinfo.Password = hash
+		columns = append(columns, "Password")
 	}
 	c.Userinfo.Email = user.Email
 	c.Userinfo.Name = user.Name
-	if err := c.Userinfo.Update("Name", "Email", "Password", "Updated"); err != nil {
+	if err := c.Userinfo.Update(columns...); err != nil {
 		flash.Error("%s", err.Error())
 	} else {
 		flash.Success("%s", c.T("Profile has been updated!"))
@@ -614,7 +616,7 @@ func (c *ProfileController) EditUser() {
 		user.Email = email
 	}
 
-	if _, err := o.Update(&user); err != nil {
+	if err := user.Update("Name", "Email", "Updated"); err != nil {
 		logs.Error("Failed to update user \""+user.Name+"\" profile:", err)
 		flash.Error(c.T("Failed to update user \"%s\" profile"), user.Name)
 		flash.Store(&c.Controller)

@@ -117,6 +117,7 @@ Create user                          Managing Profiles
                                        [Save]  [Cancel]
 ```
 
+- Users with OpenID see their email address, but only an administrator can change it.
 - "Change login" opens a page of its own with the same choice. It says that the password is deleted, or asks for a new one.
 - The choice only appears if OpenID is set up. Accounts that use OpenID stay visible and can be changed back if it is switched off later.
 - German and English, light and dark, labels, keyboard and messages as on the other pages. The form also works without JavaScript.

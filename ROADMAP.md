@@ -58,7 +58,8 @@ accelerate something or propose an alternative.
       and for each one access to the home network, the internet or both.
 - [x] **CA key in a container of its own** — on the same host since v0.13.0.
       On another machine: built, comes with the next release.
-- [ ] **OpenID Connect** as an additional login (issue #48).
+- [x] **OpenID Connect** as an additional login, without stored passwords
+      (issue #48). Built, comes with the next release.
 
 ## Post-1.0 (nice to have)
 

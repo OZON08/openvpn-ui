@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **The CA key can move to another machine** — with `openvpn-signer` on the same host, whoever becomes root there still gets the key. Now the signer can also run in a protected zone that neither the internet nor VPN clients reach. A small container `openvpn-gate` accepts the encrypted connection there. Both sides prove who they are with a key of their own, and accept nobody else. The README compares all three ways: without a signer, on the same host, and on another machine. Installations of the first two need no change.
+- **Login with OpenID Connect** — users can log in with an account at a provider such as Authelia or Dex. OpenVPN UI stores no password for them. An administrator chooses password or OpenID for each account. Optional: create unknown users, and let a group decide who is an administrator. The first administrator always keeps a password, in case the provider fails.
 - The start page tells administrators if the signer on the other machine does not answer, has an unexpected fingerprint, or has a clock that differs.
 
 ### Changed

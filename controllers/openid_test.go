@@ -323,3 +323,26 @@ func TestOpenIDUserKeepsTheAddress(t *testing.T) {
 		t.Errorf("name %q, address %q, has a password: %v", user.Name, user.Email, user.Password != "")
 	}
 }
+
+// The administrator switches the account while a form of it is being saved.
+func TestSavingAProfileDoesNotRestoreThePassword(t *testing.T) {
+	addUser(t, "oid-admin", true)
+	user := addUser(t, "oid-race", false)
+	o := orm.NewOrm()
+	// The trigger runs between reading and writing the user
+	must2(o.Raw("CREATE TRIGGER switched BEFORE UPDATE OF password ON user BEGIN SELECT RAISE(ABORT, 'writes the password'); END").Exec())
+	defer func() { must2(o.Raw("DROP TRIGGER switched").Exec()) }()
+
+	b := loginAs(t, "oid-race")
+	b.page("/profile")
+	b.do(http.MethodPost, "/profile", url.Values{"Name": {"Own"}, "Email": {"oid-race@example.org"}})
+	if must(user.Read()); user.Name != "Own" {
+		t.Error("saving the own profile writes the password")
+	}
+	admin := loginAs(t, "oid-admin")
+	admin.page("/profile")
+	admin.do(http.MethodPost, "/profile/edit/"+strconv.FormatInt(user.Id, 10), url.Values{"name": {"Edited"}, "email": {"oid-race@example.org"}})
+	if must(user.Read()); user.Name != "Edited" {
+		t.Error("editing another profile writes the password")
+	}
+}

@@ -103,6 +103,8 @@ class Demo(Stack):
             self.use_gate(gate)
             self.run_gate(self.own_fingerprint())
             self.capture('3')
+            self.start_ui('-e', 'OPENVPN_UI_OIDC_ISSUER=https://id.example.org', '-e', 'OPENVPN_UI_OIDC_NAME=Example ID')
+            self.capture('4')
             compress()
         finally:
             if not os.environ.get('KEEP'):  # KEEP=1 leaves the containers for a look at them
