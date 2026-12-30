@@ -19,6 +19,7 @@ GO = '- `stdlib` in openvpn-ui (go): CVE-2'
 class ReasonsTest(unittest.TestCase):
     def test_all_is_well(self):
         self.assertEqual(reasons(results(), ['none', 'none'], True, ''), [])
+        self.assertEqual(reasons(results(), ['building', 'none'], True, APK), [])
 
     def test_a_published_fix_needs_nobody(self):
         self.assertEqual(reasons(results(ui='success'), ['rebuild', 'none'], True, APK), [])
