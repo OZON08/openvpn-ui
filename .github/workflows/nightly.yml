@@ -27,6 +27,9 @@ jobs:
   decide:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read # whether a release is still being built
     outputs:
       ui_action: ${{ steps.decide.outputs.ui_action }}
       ui_version: ${{ steps.decide.outputs.ui_version }}
@@ -49,6 +52,7 @@ jobs:
         env:
           REPORTS: ${{ runner.temp }}/reports
           FORCE: ${{ inputs.force_rebuild }}
+          GH_TOKEN: ${{ github.token }}
         run: ci/nightly.sh | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the reports
