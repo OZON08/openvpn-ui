@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/beego/beego/v2/core/logs"
 	"github.com/beego/beego/v2/server/web"
@@ -16,17 +17,22 @@ func AddFuncMaps() {
 	_ = web.AddFuncMap("t", func(lang, text string) template.HTML {
 		return template.HTML(Translate(lang, text))
 	})
-	_ = web.AddFuncMap("field_error_message", func(v map[string]map[string]string, key string) map[string]string {
-		if val, ok := v[key]; ok {
-			return val
+	// field_state connects a field with its message and its help texts for screen readers.
+	_ = web.AddFuncMap("field_state", func(messages map[string]string, field, id string, help ...string) template.HTMLAttr {
+		attributes := ""
+		if messages[field] != "" {
+			attributes, help = `aria-invalid="true" autofocus `, append([]string{id + "-error"}, help...)
 		}
-		return make(map[string]string)
+		if len(help) > 0 {
+			attributes += fmt.Sprintf(`aria-describedby="%s"`, strings.Join(help, " "))
+		}
+		return template.HTMLAttr(attributes)
 	})
-	_ = web.AddFuncMap("field_error_exist", func(v map[string]map[string]string, key string) bool {
-		if _, ok := v[key]; ok {
-			return true
+	_ = web.AddFuncMap("field_error", func(messages map[string]string, field, id string) template.HTML {
+		if messages[field] == "" {
+			return ""
 		}
-		return false
+		return template.HTML(fmt.Sprintf(`<p class="field-error" id="%s-error" role="alert">%s</p>`, id, template.HTMLEscapeString(messages[field])))
 	})
 	_ = web.AddFuncMap("printkb", func(i interface{}) string {
 		switch v := i.(type) {

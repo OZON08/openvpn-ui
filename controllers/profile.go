@@ -38,7 +38,7 @@ func (p *newPassword) Valid(v *validation.Validation) {
 func checkPassword(v *validation.Validation, field, password, repeatedField, repeated string) {
 	v.MinSize(password, 12, field+".MinSize")
 	if password != repeated {
-		_ = v.SetError(repeatedField, "Passwords do not match")
+		_ = v.SetError(repeatedField, "The two passwords do not match.")
 	}
 }
 
@@ -122,8 +122,7 @@ func (c *ProfileController) Post() {
 	if c.Userinfo.Password == "" { // an account without a password does not get one here
 		user.Password, user.Repassword = "", ""
 	}
-	if vMap := validate(&ownProfile{user.Name, user.Email, user.Password, user.Repassword}); vMap != nil {
-		c.Data["validation"] = vMap
+	if !c.isValid(&ownProfile{user.Name, user.Email, user.Password, user.Repassword}) {
 		c.List()
 		return
 	}
@@ -149,19 +148,6 @@ func (c *ProfileController) Post() {
 	}
 	flash.Store(&c.Controller)
 	c.List()
-}
-
-func validate(form any) map[string]map[string]string {
-	valid := validation.Validation{}
-	b, err := valid.Valid(form)
-	if err != nil {
-		logs.Error(err)
-		return nil
-	}
-	if !b {
-		return lib.CreateValidationMap(valid)
-	}
-	return nil
 }
 
 // @router /profile/create [Create]
@@ -191,8 +177,8 @@ func (c *ProfileController) Create() {
 		return
 	}
 
-	if vMap := validate(&uParams); vMap != nil {
-		c.Data["validation"] = vMap
+	if !c.isValid(&uParams) {
+		c.Data["newUser"] = user // keeps the input and shows its tab
 		c.List()
 		return
 	}
@@ -291,8 +277,7 @@ func (c *ProfileController) LoginMethod() {
 	if password.openID {
 		detail, err = "OpenID", models.SwitchToOpenID(user)
 	} else {
-		if vMap := validate(&password); vMap != nil {
-			c.Data["validation"] = vMap
+		if !c.isValid(&password) {
 			return
 		}
 		var hash string

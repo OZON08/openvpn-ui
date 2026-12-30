@@ -231,7 +231,6 @@
         <button type="button" class="btn btn-primary" data-toggle="modal" data-target="#modal-default">
           {{t $.Lang "Create Certificate"}}
         </button>
-        <span class="text-muted"> {{template "common/fvalid.html" field_error_message .validation "Name" }}</span>
       </div>
     </div>
   </div>
@@ -253,14 +252,15 @@
        {{template "common/alert.html" .}}
         <form role="form" action="{{urlfor "CertificatesController.Post"}}" method="post">{{ .xsrfdata }}
           <div class="box-body">
-            <div class="form-group has-success {{if field_error_exist .validation "Name" }}has-error{{end}}">
+            <div class="form-group has-success">
               <label class="control-label" for="Name" title="{{t $.Lang "Name should not have spaces."}}"><i class="fa fa-bell-o"></i>Name</label>
-              <input type="text" class="form-control is-warning" pattern="^[^\s]+$" placeholder="{{t $.Lang "Certificate Name"}}" id="Name" name="Name">
-              <span class="text-muted" title="{{t $.Lang "Name should not have spaces."}}">{{t $.Lang "Common name of the certificate."}}<span>
+              <input type="text" class="form-control is-warning" pattern="^[^\s]+$" placeholder="{{t $.Lang "Certificate Name"}}" id="Name" name="Name" required {{field_state .validation "Name" "Name" "name-help"}}>
+              {{field_error .validation "Name" "Name"}}
+              <span class="text-muted" id="name-help" title="{{t $.Lang "Name should not have spaces."}}">{{t $.Lang "Common name of the certificate."}}</span>
             </div>
 
             {{ if eq (printf "%d" $.SettingsC.FuncMode) "1" }}
-            <div class="form-group has-success {{if field_error_exist .validation "TFAName" }}has-error{{end}}">
+            <div class="form-group has-success">
               <label class="control-label" for="TFAName" title="{{t $.Lang "2FAName should not have spaces."}}"><i class="fa fa-bell-o"></i>{{t $.Lang "2FA Name"}}</label>
               <input type="text" class="form-control is-warning" pattern="^[^\s]+$" placeholder="alice@wonderland.ua" id="TFAName" name="TFAName">
               <span class="text-muted" title="{{t $.Lang "Name should not have spaces."}}">{{t $.Lang "Unique 2FA name of the certificate."}}<span>
@@ -325,7 +325,6 @@
             </div>
 
 
-            <span class="text-muted"> {{template "common/fvalid.html" field_error_message .validation "Name" }}</span>
           </div>
           <!-- /.box-body -->
 
@@ -362,6 +361,12 @@
 {{end}}
 {{end}}
 
+{{if .validation}}
+<script>
+$('#modal-default').one('shown.bs.modal', function () { $(this).find('[aria-invalid]').first().trigger('focus'); });
+$('#modal-default').modal('show');
+</script>
+{{end}}
 <script>
 // Attach a click event handler to the "Send Email" button
 $('.send-email-with-qr-btn').on('click', function () {
