@@ -239,3 +239,33 @@ func TestEditorsStartAfterTheirScript(t *testing.T) {
 		}
 	}
 }
+
+// WCAG 1.4.1: a link inside a text needs more than its color.
+func TestLinksInTextsAreUnderlined(t *testing.T) {
+	css, err := os.ReadFile("../static/css/v097-custom.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(css), ".content p > a:not(.btn), .content .text-muted > a:not(.btn) { text-decoration: underline; }") {
+		t.Error("links inside a text are not underlined")
+	}
+	linkInText := regexp.MustCompile(`<(\w+)([^<>]*)>\s*\{\{t [^}]*\}\}\s*<a [^>]*>`)
+	files, _ := filepath.Glob(filepath.Join("..", "views", "*.html"))
+	more, _ := filepath.Glob(filepath.Join("..", "views", "*", "*.html"))
+	found := 0
+	for _, file := range append(files, more...) {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, link := range linkInText.FindAllStringSubmatch(string(raw), -1) {
+			found++
+			if link[1] != "p" && !strings.Contains(link[2], "text-muted") {
+				t.Errorf("%s: no underline for %s", file, link[0])
+			}
+		}
+	}
+	if found == 0 {
+		t.Error("no links found")
+	}
+}

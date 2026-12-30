@@ -21,11 +21,17 @@ import (
 
 func etc(name string) string { return filepath.Join(state.GlobalCfg.OVConfigPath, name) }
 
+// replace writes a file in one step, like the server. Otherwise the page could read an empty one.
+func replace(name string, content []byte) {
+	must(os.WriteFile(etc(name+".new"), content, 0o644))
+	must(os.Rename(etc(name+".new"), etc(name)))
+}
+
 // answer writes what openvpn-server tells about the rights in config/access.conf.
 func answer(version, more string) {
-	must(os.WriteFile(etc("run/version"), []byte(version), 0o644))
-	must(os.WriteFile(etc("run/access.state"), fmt.Appendf(nil, "version 0.7.0\ntrust 10.0.70.0/24\nguest 10.0.71.0/24\nhome 192.168.0.0/24\nfile %x\n%s",
-		sha256.Sum256([]byte(fileText(etc("config/access.conf")))), more), 0o644))
+	replace("run/version", []byte(version))
+	replace("run/access.state", fmt.Appendf(nil, "version 0.7.0\ntrust 10.0.70.0/24\nguest 10.0.71.0/24\nhome 192.168.0.0/24\nfile %x\n%s",
+		sha256.Sum256([]byte(fileText(etc("config/access.conf")))), more))
 }
 
 // accessPage prepares a server and logs an administrator in.
